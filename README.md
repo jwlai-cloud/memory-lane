@@ -25,6 +25,11 @@ The app always shows where each step ran: **On this device** or **Cloud**.
 
 Also used: **Firestore** (family books, stories with small thumbnails, family questions; fixed-shape security rules), **Anonymous Auth**, **Remote Config** (every model name and the interviewer's voice), **App Check**, **Firebase Hosting**.
 
+## How it works
+See [docs/TUTORIAL.md](docs/TUTORIAL.md) for the architecture diagrams, the code behind each step, and how this compares with ADK and LangGraph.
+
+![Topology](docs/diagrams/topology.png)
+
 ## Try it as a judge
 1. Open https://memory-lane-bhai.web.app and tap a sample photo, or take a photo of a real one.
 2. Optional: enable Gemini Nano in `chrome://flags` ("Gemma 4 for Built-in AI" or "Prompt API for Gemini Nano"). The first look then runs on your device.

@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Memory Lane: hybrid AI topology",
+    "subtitle": "Private steps run on the device with Gemini Nano; voice and fallbacks run in the cloud through Firebase AI Logic",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "app",
+      "type": "frontend",
+      "label": "Memory Lane web app",
+      "sublabel": "Chrome, phone or desktop",
+      "pos": [
+        60,
+        300
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "tag": "storyteller"
+    },
+    {
+      "id": "nano",
+      "type": "backend",
+      "label": "Gemini Nano",
+      "sublabel": "photo first look + story",
+      "pos": [
+        60,
+        500
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "tag": "on-device"
+    },
+    {
+      "id": "ailogic",
+      "type": "security",
+      "label": "Firebase AI Logic",
+      "sublabel": "App Check on every call",
+      "pos": [
+        360,
+        300
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "live",
+      "type": "cloud",
+      "label": "Gemini Live API",
+      "sublabel": "voice interview + tools",
+      "pos": [
+        660,
+        140
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "gemini",
+      "type": "cloud",
+      "label": "Gemini models",
+      "sublabel": "cloud fallback chain",
+      "pos": [
+        660,
+        300
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "tts",
+      "type": "cloud",
+      "label": "Gemini TTS",
+      "sublabel": "Read aloud",
+      "pos": [
+        660,
+        460
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "firestore",
+      "type": "database",
+      "label": "Firestore",
+      "sublabel": "books, stories, voice clips",
+      "pos": [
+        360,
+        560
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "family",
+      "type": "external",
+      "label": "Family members",
+      "sublabel": "invite link",
+      "pos": [
+        660,
+        640
+      ],
+      "size": [
+        150,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Storyteller's device",
+      "wraps": [
+        "app",
+        "nano"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Google Cloud / Firebase (free Spark plan)",
+      "wraps": [
+        "ailogic",
+        "live",
+        "gemini",
+        "tts",
+        "firestore"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "app-nano",
+      "from": "app",
+      "to": "nano",
+      "label": "private",
+      "variant": "emphasis",
+      "labelAt": [
+        170,
+        432
+      ]
+    },
+    {
+      "id": "app-ailogic",
+      "from": "app",
+      "to": "ailogic",
+      "label": "SDK",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ailogic-live",
+      "from": "ailogic",
+      "to": "live",
+      "label": "audio stream"
+    },
+    {
+      "id": "ailogic-gemini",
+      "from": "ailogic",
+      "to": "gemini",
+      "variant": "dashed"
+    },
+    {
+      "id": "ailogic-tts",
+      "from": "ailogic",
+      "to": "tts"
+    },
+    {
+      "id": "app-firestore",
+      "from": "app",
+      "to": "firestore",
+      "label": "save"
+    },
+    {
+      "id": "family-firestore",
+      "from": "family",
+      "to": "firestore",
+      "label": "read, ask"
+    }
+  ]
+}

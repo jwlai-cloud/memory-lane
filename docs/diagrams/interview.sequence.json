@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "One photo, one story",
+    "subtitle": "What happens from holding up a photo to the family hearing Grandma's voice",
+    "viewBox": [860, 940],
+    "visual_preset": "editorial",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    { "id": "user", "type": "external", "label": "Storyteller", "sublabel": "camera + voice" },
+    { "id": "app", "type": "frontend", "label": "Web app", "sublabel": "Chrome" },
+    { "id": "nano", "type": "backend", "label": "Gemini Nano", "sublabel": "on-device" },
+    { "id": "live", "type": "cloud", "label": "Gemini Live", "sublabel": "via AI Logic" },
+    { "id": "store", "type": "database", "label": "Firestore", "sublabel": "family book" },
+    { "id": "family", "type": "external", "label": "Family", "sublabel": "invite link" }
+  ],
+  "segments": [
+    { "from": 150, "to": 300, "label": "First look (private)" },
+    { "from": 316, "to": 590, "label": "Live interview" },
+    { "from": 606, "to": 820, "label": "Story + family" }
+  ],
+  "messages": [
+    { "from": "user", "to": "app", "y": 180, "label": "photo", "variant": "emphasis" },
+    { "from": "app", "to": "nano", "y": 222, "label": "image + prompt", "variant": "emphasis" },
+    { "from": "nano", "to": "app", "y": 264, "label": "era, setting, questions", "variant": "return" },
+    { "from": "app", "to": "live", "y": 336, "label": "photo once + intro", "variant": "default" },
+    { "from": "live", "to": "user", "y": 378, "label": "spoken question", "variant": "return" },
+    { "from": "user", "to": "live", "y": 420, "label": "answer (16 kHz audio)", "variant": "emphasis" },
+    { "from": "live", "to": "app", "y": 462, "label": "save_detail tool call", "variant": "dashed" },
+    { "from": "app", "to": "store", "y": 504, "label": "get family questions", "variant": "default" },
+    { "from": "store", "to": "app", "y": 546, "label": "questions to weave in", "variant": "return" },
+    { "from": "app", "to": "nano", "y": 636, "label": "transcript: write story", "variant": "emphasis" },
+    { "from": "nano", "to": "app", "y": 678, "label": "story in her words", "variant": "return" },
+    { "from": "app", "to": "store", "y": 720, "label": "story + voice clips", "variant": "emphasis" },
+    { "from": "family", "to": "store", "y": 762, "label": "read, listen, ask", "variant": "default" },
+    { "from": "store", "to": "family", "y": 804, "label": "pages + her voice", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "nano", "from": 216, "to": 272, "type": "backend" },
+    { "participant": "live", "from": 330, "to": 470, "type": "cloud" },
+    { "participant": "store", "from": 498, "to": 554, "type": "database" },
+    { "participant": "nano", "from": 630, "to": 686, "type": "backend" },
+    { "participant": "store", "from": 714, "to": 812, "type": "database" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "On-device first", "items": ["Gemini Nano reads the photo and writes the story", "Private photos and words stay local when Nano is available", "Cloud models take over only if Nano is missing or stalls"] },
+    { "dot": "cyan", "title": "Cloud where only cloud can", "items": ["Gemini Live hears and speaks in real time", "Tool calls save facts and fetch family questions", "Any language in, an English story out"] },
+    { "dot": "orange", "title": "Kept for the family", "items": ["Stories and short clips of her own voice", "Relatives read, listen and ask new questions", "Print or save the book as a PDF"] }
+  ]
+}
