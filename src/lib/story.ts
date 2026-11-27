@@ -66,7 +66,8 @@ export function storyPrompt(lines: Line[], details: Detail[], notes: PhotoNotes 
     .join("\n")
     .slice(-12000);
   return `Write a short family story from this conversation about an old photo.
-Write it in the first person, as ${narrator || "the narrator"}, using their own words and phrases wherever possible. Warm, simple, 120 to 200 words.
+Write it in English, in the first person, as ${narrator || "the narrator"}, using their own words and phrases wherever possible. Warm, simple, 120 to 200 words.
+If they spoke another language, translate faithfully and keep one or two of their own phrases in the original language, in quotes.
 Only include what they actually said. Don't invent names, places or dates.
 Every sentence must add something new: never repeat a fact or a phrase. Short paragraphs. End with one warm closing line.
 title: a short title, like a chapter in a family book.

@@ -250,6 +250,10 @@ $("btn-talk").onclick = async () => {
       ai: svc.ai,
       model: cfg.ml_live_model,
       voice: cfg.ml_live_voice,
+      language: (() => {
+        const sel = $<HTMLSelectElement>("lang");
+        return { code: sel.value, name: sel.selectedOptions[0]?.textContent?.replace(/\s*\(.*\)/, "") ?? "English" };
+      })(),
       photoB64,
       notes,
       narrator: $<HTMLInputElement>("narrator").value.trim(),
@@ -432,3 +436,74 @@ async function boot() {
   await renderBook();
 }
 void boot();
+
+// ---------- full-screen photo viewer (pinch / wheel / double-tap zoom, drag to pan) ----------
+
+const lb = $("lightbox");
+const lbImg = $<HTMLImageElement>("lb-img");
+let zoom = 1, panX = 0, panY = 0;
+const pts = new Map<number, { x: number; y: number }>();
+let pinchStart = 0, zoomStart = 1, lastTap = 0;
+
+function applyZoom() {
+  zoom = Math.min(6, Math.max(1, zoom));
+  if (zoom === 1) panX = panY = 0;
+  lbImg.style.transform = `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom})`;
+}
+function openViewer(src: string) {
+  if (!src) return;
+  lbImg.src = src;
+  zoom = 1;
+  applyZoom();
+  lb.hidden = false;
+}
+function closeViewer() {
+  lb.hidden = true;
+  pts.clear();
+}
+$("lb-close").onclick = closeViewer;
+document.addEventListener("keydown", (e) => e.key === "Escape" && !lb.hidden && closeViewer());
+lb.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  zoom *= e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  applyZoom();
+}, { passive: false });
+lb.addEventListener("pointerdown", (e) => {
+  if (e.target === $("lb-close")) return;
+  lb.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomStart = zoom;
+  }
+  const now = Date.now();
+  if (pts.size === 1 && now - lastTap < 300) {
+    zoom = zoom > 1 ? 1 : 2.5; // double-tap toggles
+    applyZoom();
+  }
+  lastTap = now;
+});
+lb.addEventListener("pointermove", (e) => {
+  const prev = pts.get(e.pointerId);
+  if (!prev) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    zoom = zoomStart * (Math.hypot(a.x - b.x, a.y - b.y) / pinchStart);
+  } else if (zoom > 1) {
+    panX += e.clientX - prev.x;
+    panY += e.clientY - prev.y;
+  }
+  applyZoom();
+});
+const lift = (e: PointerEvent) => pts.delete(e.pointerId);
+lb.addEventListener("pointerup", lift);
+lb.addEventListener("pointercancel", lift);
+
+$("talk-zoom").onclick = () => openViewer(photoUrl);
+for (const id of ["photo", "story-photo"]) {
+  const img = $<HTMLImageElement>(id);
+  img.style.cursor = "zoom-in";
+  img.onclick = () => openViewer(img.src);
+}

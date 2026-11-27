@@ -15,8 +15,10 @@ export interface Line {
 const SYSTEM = `You are Memory Lane, a warm, patient interviewer helping an older person tell the story behind an old photo they are holding. Their family will keep the story.
 Speak slowly and warmly, in short sentences. Ask ONE open question at a time, then listen. Build on what they just said.
 Start by mentioning one small detail you notice in the photo and asking who is in it.
-Call save_detail every time they mention a name, a place, a year, an event, an object or a feeling.
-Early in the conversation, call get_family_questions, and weave those questions in naturally, saying who asked.
+Stay anchored to the photo: talk only about what is visible in it and what the narrator tells you. Never assume who people are (for example "your grandma") until the narrator says so.
+If you didn't catch what they said, kindly ask them to say it again. Never guess.
+Call save_detail only for facts the narrator actually said: a name, a place, a year, an event, an object or a feeling. Never save your own guesses.
+Early in the conversation, call get_family_questions. Only ask the ones that fit this photo. Ask each one as written, and say who asked exactly as given (for example "Sophie, your granddaughter, wants to know..."). Never invent family questions or who asked them.
 Never correct their memories. If they become sad, be gentle and offer to talk about something happier.
 After about six questions, briefly sum up what you heard, thank them, and say their family will love this story.
 Never say tool names, tool results or anything in brackets out loud.`;
@@ -46,6 +48,8 @@ export interface InterviewDeps {
   ai: AI;
   model: string;
   voice: string;
+  /** BCP-47 code and display name of the storyteller's language. */
+  language: { code: string; name: string };
   photoB64: string;
   notes: PhotoNotes | null;
   narrator: string;
@@ -95,11 +99,11 @@ export async function startInterview(d: InterviewDeps): Promise<Interview> {
   d.onState("connecting");
   const live = getLiveGenerativeModel(d.ai, {
     model: d.model,
-    systemInstruction: SYSTEM,
+    systemInstruction: `${SYSTEM}\nThe narrator speaks ${d.language.name}. Speak only in ${d.language.name}.`,
     tools: TOOLS as never,
     generationConfig: {
       responseModalities: [ResponseModality.AUDIO],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: d.voice } } },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: d.voice } }, languageCode: d.language.code },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
     },
@@ -195,7 +199,9 @@ export async function startInterview(d: InterviewDeps): Promise<Interview> {
               d.onDetail({ type: (a.type as DetailType) ?? "event", value: String(a.value ?? ""), note: a.note });
             } else if (call.name === "get_family_questions") {
               const qs = d.familyQuestions();
-              response = qs.length ? { questions: qs } : { questions: [], note: "No family questions yet." };
+              response = qs.length
+                ? { questions: qs, note: "Ask only the ones that fit this photo, as written, naming who asked exactly as given." }
+                : { questions: [], note: "No family questions yet." };
             }
             responses.push({ id: call.id, name: call.name, response });
           }

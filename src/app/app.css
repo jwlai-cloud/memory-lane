@@ -94,25 +94,40 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .chip { font-size: 15px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
 #family-q { margin: 8px 0 0; padding-left: 20px; }
 .field { display: block; margin-top: 16px; font-weight: 700; }
-.field input, .ask input, .ask textarea, .type-row input {
+.field input, .field select, .ask input, .ask textarea, .type-row input {
   width: 100%; margin-top: 6px; font: 18px var(--sans); padding: 13px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink);
 }
 
 /* interview */
-.talk-top { display: flex; gap: 14px; align-items: center; padding-top: 16px; }
-.talk-thumb { width: 64px; height: 80px; object-fit: cover; border: 4px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.2); transform: rotate(-3deg); }
-.orb-wrap { display: grid; place-items: center; padding: 22px 0 10px; }
-.orb { width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d9a066, var(--accent) 70%); box-shadow: 0 0 0 0 rgba(138, 59, 38, .35); transition: transform .3s; }
+.talk-grid { display: grid; gap: 16px; padding-top: 12px; }
+.zoomable { position: relative; display: block; width: 100%; padding: 10px 10px 26px; background: #fff; border: 0; border-radius: 4px; box-shadow: 0 10px 28px rgba(60,40,20,.22); cursor: zoom-in; }
+.zoomable img { display: block; width: 100%; max-height: 46vh; object-fit: contain; background: #f7f3ec; }
+.zoom-hint { position: absolute; right: 16px; bottom: 34px; font: 700 13px var(--sans); color: #fff; background: rgba(0,0,0,.55); padding: 5px 10px; border-radius: 999px; }
+.talk-status { display: flex; gap: 14px; align-items: center; }
+.orb { flex: none; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d9a066, var(--accent) 70%); box-shadow: 0 0 0 0 rgba(138, 59, 38, .35); }
 .orb.listening { animation: listen 2.4s ease-in-out infinite; }
 .orb.speaking { animation: speak .5s ease-in-out infinite alternate; }
 .orb.connecting { opacity: .5; animation: pulse 1.2s infinite; }
-@keyframes listen { 0%, 100% { box-shadow: 0 0 0 0 rgba(138,59,38,.35); } 50% { box-shadow: 0 0 0 22px rgba(138,59,38,0); } }
-@keyframes speak { from { transform: scale(.96); } to { transform: scale(1.06); } }
+@keyframes listen { 0%, 100% { box-shadow: 0 0 0 0 rgba(138,59,38,.35); } 50% { box-shadow: 0 0 0 16px rgba(138,59,38,0); } }
+@keyframes speak { from { transform: scale(.94); } to { transform: scale(1.07); } }
+@media (min-width: 900px) {
+  #app:has(#v-talk:not([hidden])) { max-width: 1240px; }
+  .talk-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 28px; }
+  .talk-photo-col { position: sticky; top: 16px; }
+  .zoomable img { max-height: 82vh; }
+  .transcript { max-height: 52vh; }
+}
+
+/* lightbox */
+.lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(15, 12, 9, .96); overflow: hidden; touch-action: none; }
+.lightbox img { position: absolute; left: 50%; top: 50%; max-width: 100vw; max-height: 100vh; transform-origin: center; user-select: none; cursor: grab; }
+.lb-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.15); color: #fff; font-size: 30px; cursor: pointer; }
+.lb-hint { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: rgba(255,255,255,.8); font-size: 14px; margin: 0; }
 .saved { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 10px; }
 .saved .chip { background: #fff; border-color: var(--gold); animation: pop .35s ease-out; }
 .saved .chip b { color: var(--gold); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-right: 6px; }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
-.transcript { display: grid; gap: 10px; margin-top: 16px; max-height: 42vh; overflow-y: auto; padding: 4px; }
+.transcript { display: grid; gap: 10px; margin-top: 14px; max-height: 40vh; overflow-y: auto; padding: 4px; }
 .bubble { max-width: 88%; padding: 11px 15px; border-radius: 18px; font-size: 17px; }
 .bubble.interviewer { background: var(--card); border: 1px solid var(--line); justify-self: start; border-bottom-left-radius: 6px; }
 .bubble.narrator { background: var(--accent); color: var(--accent-ink); justify-self: end; border-bottom-right-radius: 6px; }

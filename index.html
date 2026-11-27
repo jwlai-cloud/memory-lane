@@ -74,28 +74,58 @@
         <label class="field">Who's telling the story?
           <input id="narrator" type="text" placeholder="e.g. Grandma Rose" maxlength="40" />
         </label>
+        <label class="field">Storyteller's language
+          <select id="lang">
+            <option value="en-US">English</option>
+            <option value="cmn-CN">中文 (Mandarin)</option>
+            <option value="yue-HK">廣東話 (Cantonese)</option>
+            <option value="es-US">Español</option>
+            <option value="it-IT">Italiano</option>
+            <option value="el-GR">Ελληνικά</option>
+            <option value="hi-IN">हिन्दी</option>
+            <option value="vi-VN">Tiếng Việt</option>
+            <option value="ar-EG">العربية</option>
+          </select>
+        </label>
+        <p class="small muted">The story is written in English for the family.</p>
         <button class="big primary wide" id="btn-talk"><span class="ic ic-mic"></span>Start talking</button>
         <p class="small muted center">The conversation runs on Gemini Live in the cloud. The first look at your photo ran <span id="notes-where">on this device</span>.</p>
       </section>
 
       <!-- INTERVIEW -->
       <section class="view" id="v-talk" hidden>
-        <div class="talk-top">
-          <img id="talk-photo" class="talk-thumb" alt="" />
-          <div>
-            <p class="eyebrow" id="talk-state">Connecting…</p>
-            <p class="small muted">Just talk. Memory Lane listens and asks.</p>
+        <div class="talk-grid">
+          <div class="talk-photo-col">
+            <button class="zoomable" id="talk-zoom" aria-label="Open the photo full screen to zoom in">
+              <img id="talk-photo" alt="The photo you're talking about" />
+              <span class="zoom-hint">Tap to zoom</span>
+            </button>
+          </div>
+          <div class="talk-chat-col">
+            <div class="talk-status">
+              <div class="orb" id="orb"></div>
+              <div>
+                <p class="eyebrow" id="talk-state">Connecting…</p>
+                <p class="small muted">Just talk. Memory Lane listens and asks.</p>
+              </div>
+            </div>
+            <div class="saved" id="saved"></div>
+            <div class="transcript" id="transcript"></div>
+            <form class="type-row" id="type-form">
+              <input id="type-input" placeholder="Or type your answer" aria-label="Type your answer" />
+              <button class="btn">Send</button>
+            </form>
+            <button class="big primary wide" id="btn-finish">Finish &amp; write the story</button>
           </div>
         </div>
-        <div class="orb-wrap"><div class="orb" id="orb"></div></div>
-        <div class="saved" id="saved"></div>
-        <div class="transcript" id="transcript"></div>
-        <form class="type-row" id="type-form">
-          <input id="type-input" placeholder="Or type your answer" aria-label="Type your answer" />
-          <button class="btn">Send</button>
-        </form>
-        <button class="big primary wide" id="btn-finish">Finish &amp; write the story</button>
       </section>
+
+      <!-- Full-screen photo viewer: pinch, scroll or double-tap to zoom, drag to pan -->
+      <div class="lightbox" id="lightbox" hidden>
+        <img id="lb-img" alt="" draggable="false" />
+        <button class="lb-close" id="lb-close" aria-label="Close">×</button>
+        <p class="lb-hint">Pinch or double-tap to zoom · drag to look around</p>
+      </div>
 
       <!-- STORY -->
       <section class="view" id="v-story" hidden>
