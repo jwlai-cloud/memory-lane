@@ -1,0 +1,434 @@
+import type { GenerativeModel } from "firebase/ai";
+import { askQuestion, bookName, ensureBook, listQuestions, listStories, newBookId, saveStory, type FamilyQuestion, type SavedStory } from "../lib/book";
+import { loadConfig, type AppConfig } from "../lib/config";
+import { ensureSignedIn, initFirebase, type Services } from "../lib/firebase";
+import { startInterview, type Detail, type Interview, type Line } from "../lib/interview";
+import { downloadNano, nanoStatus, type NanoStatus } from "../lib/nano";
+import { makeNotesModel, readPhoto, type PhotoNotes } from "../lib/notes";
+import { speak, stopSpeaking } from "../lib/speech";
+import { makeStoryModel, storyPrompt, writeStory, type Story } from "../lib/story";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string) => {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text; // AI output is only ever set as text
+  if (cls) e.className = cls;
+  return e;
+};
+
+const SAMPLES = [
+  ["wedding", "-3deg"], ["beach", "2deg"], ["birthday", "-1deg"], ["ship", "3deg"], ["car", "-2deg"], ["album", "1deg"],
+] as const;
+const VIEWS = ["home", "camera", "photo", "talk", "story"] as const;
+type View = (typeof VIEWS)[number];
+
+let svc: Services;
+let cfg: AppConfig;
+let nano: NanoStatus = "unavailable";
+let notesModel: GenerativeModel;
+let storyModel: GenerativeModel;
+const params = new URLSearchParams(location.search);
+const sharedBook = params.get("book"); // a family member opened an invite link
+let bookId = sharedBook ?? safeGet("ml_book") ?? "";
+
+// current photo session
+let photoB64 = "";
+let photoUrl = "";
+let notes: PhotoNotes | null = null;
+let familyQs: FamilyQuestion[] = [];
+let interview: Interview | null = null;
+let details: Detail[] = [];
+let lines: Line[] = [];
+let story: Story | null = null;
+
+function safeGet(k: string) {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function safeSet(k: string, v: string) {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* private mode */
+  }
+}
+function showError(msg = "") {
+  $("error").textContent = msg;
+  $("error").hidden = !msg;
+}
+function go(v: View) {
+  for (const name of VIEWS) $(`v-${name}`).hidden = name !== v;
+  $("ask-card").hidden = !(sharedBook && v === "home");
+  window.scrollTo({ top: 0 });
+  showError();
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-go]")) b.onclick = () => go(b.dataset.go as View);
+
+// ---------- images ----------
+
+function toJpeg(src: CanvasImageSource, w: number, h: number, max: number, q: number): string {
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * s);
+  c.height = Math.round(h * s);
+  c.getContext("2d")!.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", q);
+}
+async function loadImage(url: string) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
+// ---------- home / book ----------
+
+async function renderBook() {
+  const box = $("stories");
+  if (!bookId) {
+    box.replaceChildren(el("p", "Your stories will appear here, like pages in a book.", "empty"));
+    return;
+  }
+  try {
+    const [name, items] = await Promise.all([bookName(svc.db, bookId), listStories(svc.db, bookId)]);
+    if (sharedBook && name) $("book-title").textContent = name;
+    if (!items.length) {
+      box.replaceChildren(el("p", sharedBook ? "No stories yet. Ask a question below to get them started." : "Your stories will appear here, like pages in a book.", "empty"));
+      return;
+    }
+    box.replaceChildren(...items.map(storyCard));
+  } catch (e) {
+    box.replaceChildren(el("p", `Couldn't load the book: ${(e as Error).message}`, "empty"));
+  }
+}
+
+function storyCard(s: SavedStory) {
+  const b = el("button", undefined, "story-card");
+  const img = el("img");
+  img.src = s.thumb;
+  img.alt = "";
+  const body = el("div");
+  body.append(el("h3", s.title), el("p", [s.year, s.place].filter(Boolean).join(" · ")), el("p", s.quote ? `“${s.quote}”` : ""));
+  b.append(img, body);
+  b.onclick = () => {
+    story = { ...s, ms: 0 };
+    photoUrl = s.thumb;
+    showStory(true);
+  };
+  return b;
+}
+
+$("btn-invite").onclick = async () => {
+  const out = $("invite-out");
+  try {
+    await ensureSignedIn(svc.app);
+    if (!bookId) {
+      bookId = newBookId();
+      safeSet("ml_book", bookId);
+      await ensureBook(svc.db, bookId, "Our family stories");
+    }
+    const url = `${location.origin}/?book=${bookId}`;
+    const input = el("input");
+    input.value = url;
+    input.readOnly = true;
+    out.hidden = false;
+    out.replaceChildren(el("span", "Send this link to your family. They can read the stories and ask questions."), input);
+    if (navigator.share) await navigator.share({ title: "Our family stories", url }).catch(() => {});
+    else await navigator.clipboard?.writeText(url).catch(() => {});
+  } catch (e) {
+    showError(`Couldn't create the invite: ${(e as Error).message}`);
+  }
+};
+
+$("btn-ask").onclick = async () => {
+  const text = $<HTMLTextAreaElement>("ask-text").value.trim();
+  const from = $<HTMLInputElement>("ask-from").value.trim() || "Family";
+  if (!text || !bookId) return;
+  try {
+    await ensureSignedIn(svc.app);
+    await askQuestion(svc.db, bookId, text, from);
+    $<HTMLTextAreaElement>("ask-text").value = "";
+    $("ask-out").textContent = "Sent. It will come up in the next story.";
+  } catch (e) {
+    $("ask-out").textContent = `Couldn't send: ${(e as Error).message}`;
+  }
+};
+
+// ---------- add a photo ----------
+
+let stream: MediaStream | null = null;
+$("btn-camera").onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1600 } }, audio: false });
+    const v = $<HTMLVideoElement>("cam");
+    v.srcObject = stream;
+    go("camera");
+    await v.play();
+  } catch (e) {
+    showError(`Camera not available (${(e as Error).message}). Try "Choose a photo".`);
+  }
+};
+const closeCam = () => {
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+};
+$("btn-cam-cancel").onclick = () => {
+  closeCam();
+  go("home");
+};
+$("btn-snap").onclick = () => {
+  const v = $<HTMLVideoElement>("cam");
+  const url = toJpeg(v, v.videoWidth, v.videoHeight, 1280, 0.88);
+  closeCam();
+  void openPhoto(url);
+};
+$<HTMLInputElement>("file").onchange = async (ev) => {
+  const f = (ev.target as HTMLInputElement).files?.[0];
+  if (f) void openPhoto(URL.createObjectURL(f));
+  (ev.target as HTMLInputElement).value = "";
+};
+
+async function openPhoto(url: string) {
+  const img = await loadImage(url);
+  photoUrl = toJpeg(img, img.naturalWidth, img.naturalHeight, 1024, 0.85);
+  photoB64 = photoUrl.split(",")[1];
+  notes = null;
+  details = [];
+  lines = [];
+  story = null;
+  $<HTMLImageElement>("photo").src = photoUrl;
+  go("photo");
+
+  // Family questions waiting for this narrator.
+  familyQs = bookId ? await listQuestions(svc.db, bookId).catch(() => []) : [];
+  $("family-q-card").hidden = !familyQs.length;
+  $("family-q").replaceChildren(...familyQs.map((q) => el("li", `${q.text} (${q.from})`)));
+
+  // First look: Gemini Nano on-device, cloud fallback.
+  const body = $("notes-body");
+  body.className = "notes-body loading";
+  body.textContent = nano === "available" ? "Looking at your photo on this device…" : "Looking at your photo…";
+  $("notes-badge").textContent = "";
+  $("notes-badge").className = "pill";
+  $("notes-q").replaceChildren();
+  try {
+    const sleep = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
+    const first = readPhoto(notesModel, photoB64);
+    // ponytail: on-device can stall on a cold start; after 25 s ask the cloud instead.
+    let n = nano === "available" ? await Promise.race([first, sleep(25_000)]) : await first;
+    if (!n) n = await readPhoto(makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false), photoB64);
+    notes = n;
+    body.className = "notes-body";
+    body.textContent = [n.era && `${n.era}.`, n.setting && `${n.setting}.`, n.people, n.handwriting && `Written on it: “${n.handwriting}”.`].filter(Boolean).join(" ");
+    $("notes-badge").textContent = n.source === "on_device" ? `● On this device · ${(n.ms / 1000).toFixed(1)} s` : `● Cloud · ${(n.ms / 1000).toFixed(1)} s`;
+    $("notes-badge").className = `pill ${n.source}`;
+    $("notes-where").textContent = n.source === "on_device" ? "on this device, so the photo wasn't uploaded" : "in the cloud";
+    $("notes-q").replaceChildren(...n.questions.map((q) => el("span", q, "chip")));
+  } catch (e) {
+    body.className = "notes-body";
+    body.textContent = "Couldn't take a first look, but you can still start talking.";
+    console.warn(e);
+  }
+}
+
+// ---------- interview (Gemini Live) ----------
+
+const STATE_LABEL = { connecting: "Connecting…", listening: "Listening", speaking: "Memory Lane is speaking", ended: "Finished", error: "Connection lost" };
+const TYPE_LABEL: Record<string, string> = { person: "Person", place: "Place", year: "Year", event: "Event", object: "Object", feeling: "Feeling" };
+
+$("btn-talk").onclick = async () => {
+  go("talk");
+  $<HTMLImageElement>("talk-photo").src = photoUrl;
+  $("transcript").replaceChildren();
+  $("saved").replaceChildren();
+  const bubbles = new Map<Line, HTMLElement>();
+  try {
+    interview = await startInterview({
+      ai: svc.ai,
+      model: cfg.ml_live_model,
+      voice: cfg.ml_live_voice,
+      photoB64,
+      notes,
+      narrator: $<HTMLInputElement>("narrator").value.trim(),
+      familyQuestions: () => familyQs.map((q) => ({ text: q.text, from: q.from })),
+      onLine: (line) => {
+        let b = bubbles.get(line);
+        if (!b) {
+          b = el("div", "", `bubble ${line.who}`);
+          bubbles.set(line, b);
+          $("transcript").append(b);
+        }
+        b.textContent = line.text.trim();
+        b.scrollIntoView({ block: "nearest" });
+      },
+      onDetail: (d) => {
+        if (!d.value || details.some((x) => x.value.toLowerCase() === d.value.toLowerCase())) return;
+        details.push(d);
+        const c = el("span", undefined, "chip");
+        c.append(el("b", TYPE_LABEL[d.type] ?? d.type), document.createTextNode(d.value));
+        $("saved").append(c);
+      },
+      onTool: (name) => {
+        if (name === "get_family_questions") $("transcript").append(el("div", familyQs.length ? `Checking ${familyQs.length} question(s) from your family` : "Checking for family questions", "bubble tool"));
+      },
+      onNoMic: () => showError("No microphone here, so please type your answers below. Memory Lane will still talk."),
+      onState: (s, msg) => {
+        $("talk-state").textContent = STATE_LABEL[s];
+        $("orb").className = `orb ${s}`;
+        if (s === "error") showError(`The conversation stopped: ${msg}`);
+      },
+    });
+  } catch (e) {
+    $("orb").className = "orb";
+    $("talk-state").textContent = "Couldn't start";
+    showError(`Couldn't start the conversation: ${(e as Error).message}. You can type your answers instead.`);
+  }
+};
+
+$<HTMLFormElement>("type-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const input = $<HTMLInputElement>("type-input");
+  const t = input.value.trim();
+  if (!t || !interview) return;
+  input.value = "";
+  $("transcript").append(el("div", t, "bubble narrator"));
+  lines.push({ who: "narrator", text: t });
+  await interview.say(t);
+};
+
+$("btn-finish").onclick = async () => {
+  const b = $<HTMLButtonElement>("btn-finish");
+  b.disabled = true;
+  b.textContent = nano === "available" ? "Writing the story on this device…" : "Writing the story…";
+  const said = [...(interview?.transcript() ?? []), ...lines];
+  await interview?.stop();
+  interview = null;
+  try {
+    const prompt = storyPrompt(said, details, notes, $<HTMLInputElement>("narrator").value.trim());
+    const sleep = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
+    // On-device first (private); the cloud chain if Nano isn't available, stalls, or fails.
+    let s: Story | null = null;
+    if (nano === "available") s = await Promise.race([writeStory(storyModel, prompt).catch(() => null), sleep(40_000)]);
+    if (!s) s = await writeInCloud(prompt);
+    story = s;
+    showStory(false);
+  } catch (e) {
+    showError(`Couldn't write the story: ${(e as Error).message}`);
+  }
+  b.disabled = false;
+  b.textContent = "Finish & write the story";
+};
+
+/** Cloud story writing, trying each configured model in turn. */
+async function writeInCloud(prompt: string): Promise<Story> {
+  let last: unknown;
+  for (const m of cfg.ml_story_cloud_model.split(",").map((x) => x.trim()).filter(Boolean)) {
+    try {
+      return await writeStory(makeStoryModel(svc.ai, m, false, true), prompt);
+    } catch (e) {
+      last = e;
+      console.warn(`Story: ${m} failed`, e);
+    }
+  }
+  throw last;
+}
+
+// ---------- story ----------
+
+function showStory(saved: boolean) {
+  if (!story) return;
+  go("story");
+  $<HTMLImageElement>("story-photo").src = photoUrl;
+  $("story-meta").textContent = [story.year, story.place].filter(Boolean).join(" · ");
+  $("story-title").textContent = story.title;
+  $("story-text").replaceChildren(...story.story.split(/\n+/).map((p) => el("p", p)));
+  $("story-quote").textContent = story.quote ? `“${story.quote}”` : "";
+  $("story-chips").replaceChildren(...story.people.map((p) => el("span", p, "chip")));
+  $("story-badge").textContent = saved ? "" : story.source === "on_device" ? "Written on this device by Gemini Nano. The conversation never left it." : "Written by Gemini in the cloud.";
+  $("story-badge").className = `small pill ${story.source}`;
+  $("story-badge").hidden = saved;
+  $("btn-save").hidden = saved || !!sharedBook;
+  $("save-out").textContent = "";
+}
+
+$("btn-read").onclick = async () => {
+  if (!story) return;
+  const b = $<HTMLButtonElement>("btn-read");
+  if (b.textContent === "Stop") {
+    stopSpeaking();
+    return;
+  }
+  b.textContent = "Stop";
+  try {
+    await speak(svc.ai, cfg.ml_tts_model, `${story.title}. ${story.story}`);
+  } catch (e) {
+    showError(`Couldn't read aloud: ${(e as Error).message}`);
+  }
+  b.textContent = "Read aloud";
+};
+
+$("btn-save").onclick = async () => {
+  if (!story) return;
+  const b = $<HTMLButtonElement>("btn-save");
+  b.disabled = true;
+  try {
+    await ensureSignedIn(svc.app);
+    if (!bookId) {
+      bookId = newBookId();
+      safeSet("ml_book", bookId);
+    }
+    const name = $<HTMLInputElement>("narrator").value.trim();
+    await ensureBook(svc.db, bookId, name ? `${name}'s stories` : "Our family stories");
+    const img = await loadImage(photoUrl);
+    await saveStory(svc.db, bookId, story, toJpeg(img, img.naturalWidth, img.naturalHeight, 420, 0.72), details);
+    $("save-out").textContent = "Saved to your family book.";
+    b.hidden = true;
+    void renderBook();
+  } catch (e) {
+    showError(`Couldn't save: ${(e as Error).message}`);
+  }
+  b.disabled = false;
+};
+
+// ---------- boot ----------
+
+async function boot() {
+  $("samples").replaceChildren(
+    ...SAMPLES.map(([n, r]) => {
+      const b = el("button", undefined, "sample");
+      b.style.setProperty("--r", r);
+      const img = el("img");
+      img.src = `/samples/${n}.jpg`;
+      img.alt = `Sample photo: ${n}`;
+      b.append(img);
+      b.onclick = () => void openPhoto(`/samples/${n}.jpg`);
+      return b;
+    }),
+  );
+  try {
+    svc = initFirebase();
+  } catch (e) {
+    return showError((e as Error).message);
+  }
+  cfg = await loadConfig(svc.app);
+  notesModel = makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false);
+  storyModel = makeStoryModel(svc.ai, cfg.ml_story_cloud_model.split(",")[0].trim(), false);
+  nano = await nanoStatus(true);
+  if (nano === "downloadable") {
+    // Offer the on-device model once; downloading needs a tap (user activation).
+    const b = el("button", "Download Gemini Nano for private, on-device photo reading", "link");
+    b.onclick = () => void downloadNano(notesModel, (p) => (b.textContent = `Downloading ${Math.round(p * 100)}%`)).then(async () => (nano = await nanoStatus(true)));
+    $("v-home").querySelector(".hero")!.append(b);
+  }
+  if (sharedBook) {
+    $("book-title").textContent = "Our family stories";
+    $("ask-card").hidden = false;
+  }
+  // The family book is readable only by signed-in (anonymous) users who have its link.
+  if (bookId) await ensureSignedIn(svc.app).catch((e) => console.warn("sign-in failed", e));
+  await renderBook();
+}
+void boot();

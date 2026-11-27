@@ -1,0 +1,22 @@
+{
+  "name": "memory-lane",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hold up an old family photo and Memory Lane interviews grandma about it, then writes the story for the family. Built with Firebase AI Logic.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "@types/dom-chromium-ai": "^0.0.18",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

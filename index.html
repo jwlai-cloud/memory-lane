@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4ecdf" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Memory Lane</title>
+    <meta name="description" content="Hold up an old family photo. Memory Lane asks about it, listens, and writes the story for your family." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/192.png" />
+    <link rel="apple-touch-icon" href="/icons/192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/app/app.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- HOME -->
+      <section class="view" id="v-home">
+        <header class="hero">
+          <p class="eyebrow">Memory Lane</p>
+          <h1 id="book-title">Every photo has a story.<br />Let's keep it.</h1>
+          <p class="lede">Hold up an old family photo. Memory Lane asks about it, listens, and writes the story for your family.</p>
+        </header>
+
+        <div class="add">
+          <button class="big primary" id="btn-camera"><span class="ic ic-cam"></span>Take a photo</button>
+          <label class="big" for="file"><span class="ic ic-img"></span>Choose a photo</label>
+          <input type="file" id="file" accept="image/*" hidden />
+        </div>
+
+        <div class="samples">
+          <p class="small muted">Or try one of these:</p>
+          <div class="sample-row" id="samples"></div>
+        </div>
+
+        <div class="book-head">
+          <h2>Your family book</h2>
+          <button class="link" id="btn-invite">Invite family</button>
+        </div>
+        <div id="invite-out" class="invite" hidden></div>
+        <div id="stories" class="stories"></div>
+      </section>
+
+      <!-- CAMERA -->
+      <section class="view" id="v-camera" hidden>
+        <video id="cam" playsinline muted></video>
+        <div class="cam-bar">
+          <button class="btn ghost light" id="btn-cam-cancel">Cancel</button>
+          <button class="shutter" id="btn-snap" aria-label="Take photo"></button>
+          <span class="spacer"></span>
+        </div>
+        <p class="cam-hint">Hold the photo flat, fill the frame</p>
+      </section>
+
+      <!-- PHOTO -->
+      <section class="view" id="v-photo" hidden>
+        <button class="back" data-go="home">‹ Back</button>
+        <figure class="print"><img id="photo" alt="The old photo" /></figure>
+        <div class="card" id="notes-card">
+          <div class="card-head">
+            <h3>First look</h3>
+            <span id="notes-badge" class="pill"></span>
+          </div>
+          <p id="notes-body" class="notes-body"></p>
+          <div id="notes-q" class="chips"></div>
+        </div>
+        <div class="card" id="family-q-card" hidden>
+          <h3>Your family wants to know</h3>
+          <ul id="family-q"></ul>
+        </div>
+        <label class="field">Who's telling the story?
+          <input id="narrator" type="text" placeholder="e.g. Grandma Rose" maxlength="40" />
+        </label>
+        <button class="big primary wide" id="btn-talk"><span class="ic ic-mic"></span>Start talking</button>
+        <p class="small muted center">The conversation runs on Gemini Live in the cloud. The first look at your photo ran <span id="notes-where">on this device</span>.</p>
+      </section>
+
+      <!-- INTERVIEW -->
+      <section class="view" id="v-talk" hidden>
+        <div class="talk-top">
+          <img id="talk-photo" class="talk-thumb" alt="" />
+          <div>
+            <p class="eyebrow" id="talk-state">Connecting…</p>
+            <p class="small muted">Just talk. Memory Lane listens and asks.</p>
+          </div>
+        </div>
+        <div class="orb-wrap"><div class="orb" id="orb"></div></div>
+        <div class="saved" id="saved"></div>
+        <div class="transcript" id="transcript"></div>
+        <form class="type-row" id="type-form">
+          <input id="type-input" placeholder="Or type your answer" aria-label="Type your answer" />
+          <button class="btn">Send</button>
+        </form>
+        <button class="big primary wide" id="btn-finish">Finish &amp; write the story</button>
+      </section>
+
+      <!-- STORY -->
+      <section class="view" id="v-story" hidden>
+        <button class="back" data-go="home">‹ Home</button>
+        <article class="story-page">
+          <figure class="print small"><img id="story-photo" alt="" /></figure>
+          <p class="eyebrow" id="story-meta"></p>
+          <h2 id="story-title" class="story-title"></h2>
+          <div id="story-text" class="story-text"></div>
+          <blockquote id="story-quote"></blockquote>
+          <div id="story-chips" class="chips"></div>
+          <p id="story-badge" class="small"></p>
+        </article>
+        <div class="story-actions">
+          <button class="btn" id="btn-read">Read aloud</button>
+          <button class="btn primary" id="btn-save">Save to family book</button>
+        </div>
+        <p id="save-out" class="small muted center"></p>
+      </section>
+
+      <!-- FAMILY ASK (shared link) -->
+      <section class="card ask" id="ask-card" hidden>
+        <h3>Ask a question</h3>
+        <p class="small muted">It will come up the next time they tell a story.</p>
+        <input id="ask-from" placeholder="Your name" maxlength="40" />
+        <textarea id="ask-text" rows="2" placeholder="e.g. What was the wedding dress like?" maxlength="200"></textarea>
+        <button class="btn primary" id="btn-ask">Send question</button>
+        <p id="ask-out" class="small muted"></p>
+      </section>
+
+      <p id="error" class="error" hidden></p>
+    </div>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>
