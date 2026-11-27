@@ -85,7 +85,8 @@ Reply as JSON.`;
 
 export async function writeStory(model: GenerativeModel, prompt: string): Promise<Story> {
   const t0 = performance.now();
-  const res = await withRetry(() => model.generateContent(prompt));
+  // ponytail: 25 s cap per attempt, 2 attempts; an overloaded free model can otherwise hang for minutes.
+  const res = await withRetry(() => model.generateContent(prompt, { timeout: 25_000 }), 2);
   const o = JSON.parse(res.response.text().match(/\{[\s\S]*\}/)?.[0] ?? "{}");
   if (!o.story) throw new Error("The story came back empty. Please try again.");
   return {

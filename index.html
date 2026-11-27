@@ -40,6 +40,7 @@
           <h2>Your family book</h2>
           <button class="link" id="btn-invite">Invite family</button>
         </div>
+        <button class="big wide" id="btn-open-book" hidden>📖 Open the book</button>
         <div id="invite-out" class="invite" hidden></div>
         <div id="stories" class="stories"></div>
       </section>
@@ -136,6 +137,7 @@
           <h2 id="story-title" class="story-title"></h2>
           <div id="story-text" class="story-text"></div>
           <blockquote id="story-quote"></blockquote>
+          <div id="story-voices" class="voices" hidden></div>
           <div id="story-chips" class="chips"></div>
           <p id="story-badge" class="small"></p>
         </article>
@@ -144,6 +146,20 @@
           <button class="btn primary" id="btn-save">Save to family book</button>
         </div>
         <p id="save-out" class="small muted center"></p>
+      </section>
+
+      <!-- BOOK -->
+      <section class="view" id="v-book" hidden>
+        <div class="no-print book-bar">
+          <button class="back" data-go="home">‹ Home</button>
+          <button class="btn" id="btn-print">Print or save as PDF</button>
+        </div>
+        <div class="book-cover">
+          <p class="eyebrow">A Memory Lane book</p>
+          <h1 id="cover-title">Our family stories</h1>
+          <p id="cover-sub" class="muted"></p>
+        </div>
+        <div id="book-pages"></div>
       </section>
 
       <!-- FAMILY ASK (shared link) -->

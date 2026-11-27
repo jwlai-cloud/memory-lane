@@ -1,8 +1,8 @@
 import type { GenerativeModel } from "firebase/ai";
-import { askQuestion, bookName, ensureBook, listQuestions, listStories, newBookId, saveStory, type FamilyQuestion, type SavedStory } from "../lib/book";
+import { askQuestion, bookName, ensureBook, listClips, listQuestions, listStories, newBookId, saveClips, saveStory, type FamilyQuestion, type SavedStory } from "../lib/book";
 import { loadConfig, type AppConfig } from "../lib/config";
 import { ensureSignedIn, initFirebase, type Services } from "../lib/firebase";
-import { startInterview, type Detail, type Interview, type Line } from "../lib/interview";
+import { startInterview, type Detail, type Interview, type Line, type VoiceClip } from "../lib/interview";
 import { downloadNano, nanoStatus, type NanoStatus } from "../lib/nano";
 import { makeNotesModel, readPhoto, type PhotoNotes } from "../lib/notes";
 import { speak, stopSpeaking } from "../lib/speech";
@@ -19,7 +19,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: 
 const SAMPLES = [
   ["wedding", "-3deg"], ["beach", "2deg"], ["birthday", "-1deg"], ["ship", "3deg"], ["car", "-2deg"], ["album", "1deg"],
 ] as const;
-const VIEWS = ["home", "camera", "photo", "talk", "story"] as const;
+const VIEWS = ["home", "camera", "photo", "talk", "story", "book"] as const;
 type View = (typeof VIEWS)[number];
 
 let svc: Services;
@@ -40,6 +40,9 @@ let interview: Interview | null = null;
 let details: Detail[] = [];
 let lines: Line[] = [];
 let story: Story | null = null;
+let clips: VoiceClip[] = [];
+let savedStoryId = "";
+let narratorName = "";
 
 function safeGet(k: string) {
   try {
@@ -100,6 +103,8 @@ async function renderBook() {
       return;
     }
     box.replaceChildren(...items.map(storyCard));
+    bookStories = items;
+    $("btn-open-book").hidden = false;
   } catch (e) {
     box.replaceChildren(el("p", `Couldn't load the book: ${(e as Error).message}`, "empty"));
   }
@@ -113,10 +118,14 @@ function storyCard(s: SavedStory) {
   const body = el("div");
   body.append(el("h3", s.title), el("p", [s.year, s.place].filter(Boolean).join(" · ")), el("p", s.quote ? `“${s.quote}”` : ""));
   b.append(img, body);
-  b.onclick = () => {
+  b.onclick = async () => {
     story = { ...s, ms: 0 };
     photoUrl = s.thumb;
+    savedStoryId = s.id;
+    clips = [];
     showStory(true);
+    clips = await listClips(svc.db, bookId, s.id).catch(() => []);
+    renderVoices($("story-voices"), clips);
   };
   return b;
 }
@@ -192,6 +201,7 @@ $<HTMLInputElement>("file").onchange = async (ev) => {
 };
 
 async function openPhoto(url: string) {
+  await ready; // a photo tapped during start-up waits for Firebase and the models
   const img = await loadImage(url);
   photoUrl = toJpeg(img, img.naturalWidth, img.naturalHeight, 1024, 0.85);
   photoB64 = photoUrl.split(",")[1];
@@ -199,6 +209,8 @@ async function openPhoto(url: string) {
   details = [];
   lines = [];
   story = null;
+  clips = [];
+  savedStoryId = "";
   $<HTMLImageElement>("photo").src = photoUrl;
   go("photo");
 
@@ -305,9 +317,13 @@ $<HTMLFormElement>("type-form").onsubmit = async (ev) => {
 
 $("btn-finish").onclick = async () => {
   const b = $<HTMLButtonElement>("btn-finish");
+  const heard = [...(interview?.transcript() ?? []), ...lines].some((l) => l.who === "narrator" && l.text.trim().length > 10);
+  if (!heard) return showError("Nothing has been told yet. Say a little about the photo first, or type it below.");
   b.disabled = true;
   b.textContent = nano === "available" ? "Writing the story on this device…" : "Writing the story…";
   const said = [...(interview?.transcript() ?? []), ...lines];
+  clips = interview?.clips(3) ?? [];
+  narratorName = $<HTMLInputElement>("narrator").value.trim();
   await interview?.stop();
   interview = null;
   try {
@@ -340,6 +356,62 @@ async function writeInCloud(prompt: string): Promise<Story> {
   throw last;
 }
 
+// ---------- own-voice clips ----------
+
+let playingAudio: HTMLAudioElement | null = null;
+function renderVoices(box: HTMLElement, list: VoiceClip[], who = "their") {
+  box.hidden = !list.length;
+  if (!list.length) return box.replaceChildren();
+  box.replaceChildren(
+    el("h4", `In ${who} own voice`),
+    ...list.map((c) => {
+      const b = el("button", undefined, "voice");
+      b.dataset.audio = c.audio;
+      b.append(el("span", "▶", "play"), el("span", `“${c.text}” · ${c.seconds} s`, "t"));
+      b.onclick = () => {
+        playingAudio?.pause();
+        document.querySelectorAll(".voice.playing").forEach((x) => x.classList.remove("playing"));
+        const a = new Audio(c.audio);
+        playingAudio = a;
+        b.classList.add("playing");
+        a.onended = () => b.classList.remove("playing");
+        void a.play();
+      };
+      return b;
+    }),
+  );
+}
+
+// ---------- the family book ----------
+
+let bookStories: SavedStory[] = [];
+const yearOf = (s: SavedStory) => Number(/\d{4}/.exec(s.year)?.[0] ?? 9999);
+$("btn-open-book").onclick = async () => {
+  go("book");
+  $("cover-title").textContent = $("book-title").textContent?.includes("stories") ? $("book-title").textContent! : (await bookName(svc.db, bookId)) || "Our family stories";
+  const sorted = [...bookStories].sort((a, b) => yearOf(a) - yearOf(b));
+  const years = sorted.map(yearOf).filter((y) => y < 9999);
+  $("cover-sub").textContent = `${sorted.length} ${sorted.length === 1 ? "story" : "stories"}${years.length ? ` · ${Math.min(...years)} to ${Math.max(...years)}` : ""}`;
+  $("book-pages").replaceChildren(
+    ...sorted.map((s) => {
+      const page = el("article", undefined, "book-page");
+      const fig = el("figure", undefined, "print small");
+      const img = el("img");
+      img.src = s.thumb;
+      img.alt = "";
+      fig.append(img);
+      const text = el("div", undefined, "story-text");
+      text.append(...s.story.split(/\n+/).map((p) => el("p", p)));
+      const quote = el("blockquote", s.quote ? `“${s.quote}”` : "");
+      const voices = el("div", undefined, "voices");
+      page.append(fig, el("p", [s.year, s.place].filter(Boolean).join(" · "), "eyebrow"), el("h2", s.title), text, quote, voices);
+      void listClips(svc.db, bookId, s.id).then((c) => renderVoices(voices, c)).catch(() => {});
+      return page;
+    }),
+  );
+};
+$("btn-print").onclick = () => window.print();
+
 // ---------- story ----------
 
 function showStory(saved: boolean) {
@@ -354,6 +426,7 @@ function showStory(saved: boolean) {
   $("story-badge").textContent = saved ? "" : story.source === "on_device" ? "Written on this device by Gemini Nano. The conversation never left it." : "Written by Gemini in the cloud.";
   $("story-badge").className = `small pill ${story.source}`;
   $("story-badge").hidden = saved;
+  renderVoices($("story-voices"), clips);
   $("btn-save").hidden = saved || !!sharedBook;
   $("save-out").textContent = "";
 }
@@ -387,8 +460,9 @@ $("btn-save").onclick = async () => {
     const name = $<HTMLInputElement>("narrator").value.trim();
     await ensureBook(svc.db, bookId, name ? `${name}'s stories` : "Our family stories");
     const img = await loadImage(photoUrl);
-    await saveStory(svc.db, bookId, story, toJpeg(img, img.naturalWidth, img.naturalHeight, 420, 0.72), details);
-    $("save-out").textContent = "Saved to your family book.";
+    savedStoryId = await saveStory(svc.db, bookId, story, toJpeg(img, img.naturalWidth, img.naturalHeight, 420, 0.72), details);
+    if (clips.length) await saveClips(svc.db, bookId, savedStoryId, clips);
+    $("save-out").textContent = clips.length ? `Saved to your family book, with ${clips.length} clip(s) in their own voice.` : "Saved to your family book.";
     b.hidden = true;
     void renderBook();
   } catch (e) {
@@ -435,7 +509,7 @@ async function boot() {
   if (bookId) await ensureSignedIn(svc.app).catch((e) => console.warn("sign-in failed", e));
   await renderBook();
 }
-void boot();
+const ready = boot();
 
 // ---------- full-screen photo viewer (pinch / wheel / double-tap zoom, drag to pan) ----------
 

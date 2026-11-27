@@ -10,7 +10,7 @@ import {
   setDoc,
   type Firestore,
 } from "firebase/firestore";
-import type { Detail } from "./interview";
+import type { Detail, VoiceClip } from "./interview";
 import type { Story } from "./story";
 
 /** A family book: stories with small thumbnails, plus questions family members want asked. */
@@ -71,4 +71,23 @@ export async function askQuestion(db: Firestore, bookId: string, text: string, f
 export async function listQuestions(db: Firestore, bookId: string): Promise<FamilyQuestion[]> {
   const snap = await getDocs(query(collection(db, "books", bookId, "questions"), orderBy("createdAt", "desc")));
   return snap.docs.map((d) => ({ id: d.id, text: String(d.data().text), from: String(d.data().from) }));
+}
+
+/** Saves the narrator's own-voice clips under the story (each a small 8 kHz WAV, well under Firestore's 1 MB doc limit). */
+export async function saveClips(db: Firestore, bookId: string, storyId: string, clips: VoiceClip[]): Promise<void> {
+  await Promise.all(
+    clips.slice(0, 3).map((c, i) =>
+      setDoc(doc(db, "books", bookId, "stories", storyId, "clips", String(i)), {
+        text: c.text.slice(0, 600),
+        audio: c.audio,
+        seconds: c.seconds,
+        createdAt: serverTimestamp(),
+      }),
+    ),
+  );
+}
+
+export async function listClips(db: Firestore, bookId: string, storyId: string): Promise<VoiceClip[]> {
+  const snap = await getDocs(collection(db, "books", bookId, "stories", storyId, "clips"));
+  return snap.docs.map((d) => d.data() as VoiceClip);
 }
