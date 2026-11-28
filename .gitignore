@@ -6,3 +6,5 @@ firebase-debug.log
 firestore-debug.log
 .firebase
 video/
+.DS_Store
+design-demos/

@@ -68,7 +68,8 @@ export function storyPrompt(lines: Line[], details: Detail[], notes: PhotoNotes 
   return `Write a short family story from this conversation about an old photo.
 Write it in English, in the first person, as ${narrator || "the narrator"}, using their own words and phrases wherever possible. Warm, simple, 120 to 200 words.
 If they spoke another language, translate faithfully and keep one or two of their own phrases in the original language, in quotes.
-Only include what they actually said. Don't invent names, places or dates.
+Only include what they actually said. Don't invent names, places, dates, sayings or quotes.
+Plain text only: no markdown, no asterisks, no emoji.
 Every sentence must add something new: never repeat a fact or a phrase. Short paragraphs. End with one warm closing line.
 title: a short title, like a chapter in a family book.
 quote: one memorable sentence they said, word for word.
@@ -92,11 +93,22 @@ export async function writeStory(model: GenerativeModel, prompt: string): Promis
   return {
     title: String(o.title ?? "A memory"),
     story: String(o.story),
-    quote: String(o.quote ?? ""),
+    quote: String(o.quote ?? "").trim().replace(/^["\u201c\u201d']+|["\u201c\u201d']+$/g, ""),
     people: Array.isArray(o.people) ? o.people.map(String).slice(0, 6) : [],
     place: String(o.place ?? ""),
     year: String(o.year ?? ""),
     source: res.response.inferenceSource === "on_device" ? "on_device" : "in_cloud",
     ms: Math.round(performance.now() - t0),
   };
+}
+
+/** Small on-device models sometimes invent quotes or slip in stray characters. Returns false when the story can't be trusted. */
+export function trustworthy(s: Story, lines: Line[]): boolean {
+  const heard = lines.filter((l) => l.who === "narrator").map((l) => l.text).join(" ");
+  const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const text = `${s.title} ${s.story} ${s.quote}`;
+  // Any non-Latin character must be one the storyteller actually used.
+  for (const ch of text) if (ch.codePointAt(0)! > 0x2ff && !/[\u2010-\u206f]/.test(ch) && !heard.includes(ch)) return false;
+  if (/[*_#]/.test(text)) return false;
+  return !s.quote || norm(heard).includes(norm(s.quote));
 }

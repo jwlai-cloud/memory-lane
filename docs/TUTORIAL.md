@@ -38,8 +38,11 @@ There is **no server of our own**. The app talks to Firebase directly. That's th
 
 ## 3. Each piece, with the code
 
+Start here: [Firebase AI Logic, get started on the web](https://firebase.google.com/docs/ai-logic/get-started) and the [JavaScript API reference](https://firebase.google.com/docs/reference/js/ai).
+
 ### 3.1 Hybrid inference: on-device first, cloud fallback
 **Files:** [`src/lib/notes.ts`](../src/lib/notes.ts) (first look) and [`src/lib/story.ts`](../src/lib/story.ts) (story).
+**API docs:** [Hybrid on-device inference (guide)](https://firebase.google.com/docs/ai-logic/hybrid-on-device-inference) · [`InferenceMode`, `getGenerativeModel` (JS reference)](https://firebase.google.com/docs/reference/js/ai) · [`HybridParams`](https://firebase.google.com/docs/reference/js/ai.hybridparams) · [`OnDeviceParams`](https://firebase.google.com/docs/reference/js/ai.ondeviceparams) · [Structured output](https://firebase.google.com/docs/ai-logic/generate-structured-output) · [Chrome Prompt API (Gemini Nano)](https://developer.chrome.com/docs/ai/prompt-api)
 
 ```ts
 getGenerativeModel(ai, {
@@ -59,9 +62,12 @@ getGenerativeModel(ai, {
 - **The four modes:** `PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_IN_CLOUD`. You create one model object per mode.
 - **The badge** ("● On this device · 10.8 s" or "● Cloud") comes from `inferenceSource`, so the user always knows where their data went.
 - **Gotcha we hit:** Chrome's on-device model can stall silently on a cold start, with no error. The app gives Nano 25 s, then asks the cloud and says so on screen.
+- **Three layers of fallback:** `PREFER_ON_DEVICE` picks the backend; a timeout catches a stalled Nano (25 s for the first look, 40 s for the story, in [`src/app/main.ts`](../src/app/main.ts)); and a trust check catches a bad Nano story.
+- **The trust check** (`trustworthy` in [`src/lib/story.ts`](../src/lib/story.ts), tests in [`src/lib/story.test.ts`](../src/lib/story.test.ts)): in testing, Nano's story once invented a quote ("'oh là là!' she'd say") and slipped in stray Chinese characters. A story is now rejected, and written in the cloud instead, if its quote wasn't actually said, if it uses characters the storyteller never used, or if it contains markdown. Words the storyteller really said in Cantonese are kept.
 - **Nano's limits on the web:** single-turn only, text plus JPEG/PNG in, text or JSON out, about 9k tokens, no tools, no audio. That's why voice has to be cloud.
 
 ### 3.2 The live voice interview (Gemini Live API)
+**API docs:** [Live API (guide)](https://firebase.google.com/docs/ai-logic/live-api) · [Live API configuration: voice, language, transcription](https://firebase.google.com/docs/ai-logic/live-api/configuration) · [Live API capabilities](https://firebase.google.com/docs/ai-logic/live-api/capabilities) · [`LiveSession` (JS reference)](https://firebase.google.com/docs/reference/js/ai.livesession) · [Function calling](https://firebase.google.com/docs/ai-logic/function-calling)
 **File:** [`src/lib/interview.ts`](../src/lib/interview.ts)
 
 ```ts
@@ -109,13 +115,15 @@ books/{bookId}/questions/{id}          text, from
 - **Print / Save as PDF** is plain CSS (`@media print`), one story per page.
 
 ### 3.5 Security: why there's no API key to leak
+**API docs:** [App Check for Firebase AI Logic](https://firebase.google.com/docs/ai-logic/app-check)
 - The `apiKey` in the Firebase config is a **public project identifier**, not a secret.
 - **App Check** proves each request comes from our real app. The demo uses App Check's *debug provider* (allowed by the hackathon), behind a custom provider so no third-party script loads.
 - **For production:** switch to reCAPTCHA v3 or Enterprise attestation, so no debug token sits in the page, then turn on App Check enforcement.
 
 ### 3.6 Remote Config and Read aloud
+**API docs:** [Change the model name remotely with Remote Config](https://firebase.google.com/docs/ai-logic/change-model-name-remotely) · [Generate speech (Gemini TTS)](https://firebase.google.com/docs/ai-logic/generate-speech)
 - **Remote Config** ([`src/lib/config.ts`](../src/lib/config.ts)) holds every model name, the fallback chain and the interviewer's voice, so a model can be swapped without redeploying.
-- **Read aloud** ([`src/lib/speech.ts`](../src/lib/speech.ts)) asks a Gemini TTS model for audio and plays the 24 kHz PCM it returns.
+- **Read aloud** ([`src/lib/speech.ts`](../src/lib/speech.ts)) asks a Gemini TTS model for audio and plays the 24 kHz PCM it returns. The free tier allows only 10 TTS requests a day, so there are two fallbacks: Gemini Live reads the story word for word in the same Kore voice (a system instruction tells it not to change a word), and then the device's own voice (Web Speech API). The app tells the listener which one is reading.
 
 ---
 

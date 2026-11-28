@@ -19,7 +19,7 @@ Built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/) 
 | Voice interview | Cloud: **Gemini Live API**, native audio both ways, live transcripts | `getLiveGenerativeModel`, `sendAudioRealtime`, `inputAudioTranscription`, `outputAudioTranscription` |
 | Interviewer's tools | Function calling inside the live conversation | `save_detail`, `get_family_questions` |
 | Writing the story | **On-device** when Nano is available (the conversation stays local); a chain of free cloud models otherwise | `PREFER_ON_DEVICE`, then `ONLY_IN_CLOUD` |
-| Read aloud | Cloud: Gemini TTS | `responseModalities: [AUDIO]` |
+| Read aloud | Cloud: Gemini TTS; Gemini Live reads it word for word when the free TTS quota runs out; the device's own voice as a last resort | `responseModalities: [AUDIO]`, `getLiveGenerativeModel` |
 
 The app always shows where each step ran: **On this device** or **Cloud**.
 

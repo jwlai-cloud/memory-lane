@@ -4,8 +4,8 @@
   "description": "Hold up an old family photo. Memory Lane asks about it, listens, and writes the story for your family.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4ecdf",
-  "theme_color": "#f4ecdf",
+  "background_color": "#1c1916",
+  "theme_color": "#1c1916",
   "icons": [
     {
       "src": "/icons/192.png",

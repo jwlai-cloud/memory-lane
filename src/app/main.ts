@@ -5,8 +5,8 @@ import { ensureSignedIn, initFirebase, type Services } from "../lib/firebase";
 import { startInterview, type Detail, type Interview, type Line, type VoiceClip } from "../lib/interview";
 import { downloadNano, nanoStatus, type NanoStatus } from "../lib/nano";
 import { makeNotesModel, readPhoto, type PhotoNotes } from "../lib/notes";
-import { speak, stopSpeaking } from "../lib/speech";
-import { makeStoryModel, storyPrompt, writeStory, type Story } from "../lib/story";
+import { speak, stopSpeaking, type Reader } from "../lib/speech";
+import { makeStoryModel, storyPrompt, trustworthy, writeStory, type Story } from "../lib/story";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string) => {
@@ -40,6 +40,7 @@ let interview: Interview | null = null;
 let details: Detail[] = [];
 let lines: Line[] = [];
 let story: Story | null = null;
+let storyHandoff = ""; // why the story moved from Gemini Nano to the cloud, shown under the story
 let clips: VoiceClip[] = [];
 let savedStoryId = "";
 let narratorName = "";
@@ -231,11 +232,12 @@ async function openPhoto(url: string) {
     const first = readPhoto(notesModel, photoB64);
     // ponytail: on-device can stall on a cold start; after 25 s ask the cloud instead.
     let n = nano === "available" ? await Promise.race([first, sleep(25_000)]) : await first;
+    const handedOff = !n;
     if (!n) n = await readPhoto(makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false), photoB64);
     notes = n;
     body.className = "notes-body";
     body.textContent = [n.era && `${n.era}.`, n.setting && `${n.setting}.`, n.people, n.handwriting && `Written on it: “${n.handwriting}”.`].filter(Boolean).join(" ");
-    $("notes-badge").textContent = n.source === "on_device" ? `● On this device · ${(n.ms / 1000).toFixed(1)} s` : `● Cloud · ${(n.ms / 1000).toFixed(1)} s`;
+    $("notes-badge").textContent = n.source === "on_device" ? `● On this device · ${(n.ms / 1000).toFixed(1)} s` : `● Cloud · ${(n.ms / 1000).toFixed(1)} s${handedOff ? " · Nano took over 25 s" : ""}`;
     $("notes-badge").className = `pill ${n.source}`;
     $("notes-where").textContent = n.source === "on_device" ? "on this device, so the photo wasn't uploaded" : "in the cloud";
     $("notes-q").replaceChildren(...n.questions.map((q) => el("span", q, "chip")));
@@ -331,7 +333,12 @@ $("btn-finish").onclick = async () => {
     const sleep = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
     // On-device first (private); the cloud chain if Nano isn't available, stalls, or fails.
     let s: Story | null = null;
-    if (nano === "available") s = await Promise.race([writeStory(storyModel, prompt).catch(() => null), sleep(40_000)]);
+    storyHandoff = "";
+    if (nano === "available") {
+      s = await Promise.race([writeStory(storyModel, prompt).catch(() => null), sleep(40_000)]);
+      if (!s) storyHandoff = "Gemini Nano didn't finish in 40 s, so ";
+      else if (!trustworthy(s, said)) { s = null; storyHandoff = "Gemini Nano's draft didn't match what was said, so "; } // invented quote or stray characters
+    }
     if (!s) s = await writeInCloud(prompt);
     story = s;
     showStory(false);
@@ -423,7 +430,7 @@ function showStory(saved: boolean) {
   $("story-text").replaceChildren(...story.story.split(/\n+/).map((p) => el("p", p)));
   $("story-quote").textContent = story.quote ? `“${story.quote}”` : "";
   $("story-chips").replaceChildren(...story.people.map((p) => el("span", p, "chip")));
-  $("story-badge").textContent = saved ? "" : story.source === "on_device" ? "Written on this device by Gemini Nano. The conversation never left it." : "Written by Gemini in the cloud.";
+  $("story-badge").textContent = saved ? "" : story.source === "on_device" ? "Written on this device by Gemini Nano. The conversation never left it." : `${storyHandoff || ""}${storyHandoff ? "it was written by Gemini in the cloud." : "Written by Gemini in the cloud."}`;
   $("story-badge").className = `small pill ${story.source}`;
   $("story-badge").hidden = saved;
   renderVoices($("story-voices"), clips);
@@ -440,7 +447,12 @@ $("btn-read").onclick = async () => {
   }
   b.textContent = "Stop";
   try {
-    await speak(svc.ai, cfg.ml_tts_model, `${story.title}. ${story.story}`);
+    const note: Record<Reader, string> = {
+      tts: "",
+      live: "Gemini TTS has reached today's free limit, so Gemini Live is reading instead.",
+      device: "The Gemini voices are busy, so your device's own voice is reading instead.",
+    };
+    await speak(svc.ai, cfg.ml_tts_model, cfg.ml_live_model, `${story.title}. ${story.story}`, (r) => ($("save-out").textContent = note[r]));
   } catch (e) {
     showError(`Couldn't read aloud: ${(e as Error).message}`);
   }

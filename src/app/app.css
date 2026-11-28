@@ -1,19 +1,22 @@
 :root {
-  --paper: #f4ecdf;
-  --paper-2: #ebe0cd;
-  --card: #fffaf2;
-  --ink: #2b231b;
-  --muted: #6e6153;
-  --line: #e0d3bd;
-  --accent: #8a3b26;     /* oxblood */
-  --accent-ink: #fffaf2;
-  --gold: #b07d2c;
-  --device: #4a3aa8;
-  --cloud: #0b6e8a;
-  --radius: 20px;
-  --serif: "Fraunces", Georgia, serif;
+  /* Black album: 1950s photo-album pages, cream photo mounts, white-pencil captions */
+  --paper: #1c1916;
+  --paper-2: #24201c;
+  --card: #24201c;
+  --ink: #f2ede4;
+  --muted: #b9b0a3;
+  --line: #4a4138;
+  --accent: #f2ede4;      /* chalk: primary buttons */
+  --accent-ink: #1c1916;
+  --gold: #d9a441;        /* white-pencil highlight */
+  --mount: #efe9dd;
+  --device: #c4b8ff;
+  --cloud: #8fd3e6;
+  --radius: 4px;
+  --serif: "Libre Caslon Text", Georgia, serif;
+  --hand: "Caveat", "Bradley Hand", cursive;
   --sans: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
-  color-scheme: light;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -21,8 +24,8 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font: 18px/1.5 var(--sans);
-  background-image: radial-gradient(rgba(120, 90, 50, .06) 1px, transparent 1px);
-  background-size: 6px 6px;
+  background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 5px 5px;
 }
 #app { max-width: 560px; margin: 0 auto; padding: env(safe-area-inset-top) 18px calc(28px + env(safe-area-inset-bottom)); }
 h1, h2, h3 { font-family: var(--serif); font-weight: 700; letter-spacing: -0.01em; margin: 0; }
@@ -172,4 +175,63 @@ blockquote:empty { display: none; }
   .book-cover { page-break-after: always; padding-top: 30vh; border: 0; }
   .book-page { box-shadow: none; page-break-after: always; break-inside: avoid; }
   .print { box-shadow: none; transform: none; border: 1px solid #ddd; }
+}
+
+/* ---- Black album layer ---- */
+h1, h2, .book-cover h1 { font-family: var(--hand); font-weight: 700; letter-spacing: 0; }
+h1 { font-size: 46px; line-height: 1.02; }
+h2 { font-size: 34px; }
+.eyebrow { font: 600 22px var(--hand); text-transform: none; letter-spacing: 0; color: var(--gold); }
+.story-title, .book-page h2 { font-family: var(--serif); font-weight: 700; font-size: 28px; }
+.big, .btn { border-radius: 999px; }
+.big { background: transparent; color: var(--ink); border-color: var(--line); }
+.big.primary { box-shadow: none; }
+.btn { border-color: var(--line); color: var(--ink); }
+.link, .back { color: var(--gold); }
+.card, .story-page, .book-page, .invite, .story-card { background: var(--paper-2); border-color: var(--line); box-shadow: inset 0 0 60px rgba(0,0,0,.35); }
+.field input, .field select, .ask input, .ask textarea, .type-row input { background: #141210; color: var(--ink); border-color: var(--line); border-radius: 3px; }
+.chip { background: transparent; border-color: var(--line); color: var(--ink); }
+
+/* photos are instant prints taped onto the album page */
+.print, .zoomable, .sample { position: relative; background: #fbfaf7; border-radius: 0; box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+.print, .zoomable { padding: 14px 14px 52px; }
+.print img, .zoomable img { background: transparent; }
+.print::before, .zoomable::before {
+  content: ""; position: absolute; top: -13px; left: 50%; width: 112px; height: 28px; margin-left: -56px;
+  background: rgba(242, 199, 46, .6); transform: rotate(3deg); pointer-events: none;
+}
+.zoom-hint { font: 600 20px var(--hand); background: rgba(28,25,22,.75); }
+.story-card img { border: 5px solid var(--mount); border-radius: 0; }
+
+/* interview: white-pencil notes, quiet questions, the storyteller's words on the page */
+.orb { background: radial-gradient(circle at 35% 30%, #f0c46a, var(--gold) 70%); }
+#talk-state { font: 600 26px var(--hand); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.saved { justify-content: flex-start; gap: 4px 16px; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); padding: 8px 0; }
+.saved .chip { border: 0; background: none; padding: 0; font: 600 23px var(--hand); color: var(--gold); }
+.saved .chip::before { content: "\2713  "; color: var(--muted); }
+.saved .chip b { display: none; }
+.bubble { border-radius: 0; font-size: 17px; }
+.bubble.interviewer { background: none; border: 0; color: var(--muted); font-family: var(--serif); font-style: italic; padding-left: 0; }
+.bubble.narrator { background: var(--paper-2); color: var(--ink); border-left: 3px solid var(--gold); }
+.bubble.tool { color: var(--muted); font: 600 19px var(--hand); }
+blockquote { border-left-color: var(--gold); }
+.voices h4 { font: 600 22px var(--hand); text-transform: none; letter-spacing: 0; }
+.voice { background: #141210; border-color: var(--line); color: var(--ink); border-radius: 3px; }
+.voice .play { background: var(--gold); color: #1c1916; }
+.voice.playing .play { background: var(--ink); }
+.book-cover { border-bottom: 1px dashed var(--line); }
+.error { color: #ff8a7a; }
+/* instant-film stripe across the top of every page */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 40;
+  background: linear-gradient(90deg, #d9472b 0 20%, #f19a2b 0 40%, #f2c72e 0 60%, #5b9a5a 0 80%, #3a7fc1 0); }
+/* family questions are yellow notes */
+#family-q-card { background: #fff3c4; color: #2a241c; border: 0; box-shadow: 0 10px 24px rgba(0,0,0,.4); transform: rotate(-.6deg); }
+#family-q-card h3 { font: 700 26px var(--hand); }
+.bubble.tool { justify-self: start; background: #fff3c4; color: #2a241c; padding: 4px 12px; }
+
+@media print {
+  body::before { display: none; }
+  :root { --paper: #fff; --paper-2: #fff; --card: #fff; --ink: #222; --muted: #555; --line: #ccc; color-scheme: light; }
+  body { background-image: none; }
+  .card, .story-page, .book-page { box-shadow: none; }
 }
