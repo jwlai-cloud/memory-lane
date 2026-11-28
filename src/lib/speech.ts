@@ -44,7 +44,8 @@ async function ttsAudio(ai: AI, model: string, text: string): Promise<Int16Array
     },
   });
   // ponytail: one retry only; a daily-quota 429 won't clear by waiting, so move on to the next reader.
-  const res = await withRetry(() => tts.generateContent(`Say calmly and clearly, like a kind friend: ${text}`), 1);
+  // Send the text alone: a style prefix like "Say calmly: ..." gets read aloud as part of the audio.
+  const res = await withRetry(() => tts.generateContent(text), 1);
   const part = res.response.inlineDataParts()?.[0]?.inlineData;
   if (!part) throw new Error("No audio returned");
   return toPcm(part.data);

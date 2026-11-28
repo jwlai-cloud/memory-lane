@@ -2,7 +2,7 @@ import { initializeApp, type FirebaseApp } from "firebase/app";
 import { CustomProvider, initializeAppCheck } from "firebase/app-check";
 import { getAI, GoogleAIBackend, type AI } from "firebase/ai";
 import { getFirestore, type Firestore } from "firebase/firestore";
-import { getAuth, signInAnonymously } from "firebase/auth";
+import { getAuth, signInAnonymously, type UserCredential } from "firebase/auth";
 import { getPerformance, trace, type FirebasePerformance } from "firebase/performance";
 
 declare global {
@@ -55,9 +55,9 @@ export function initFirebase(): Services {
   };
 }
 
-let signedIn: Promise<unknown> | undefined;
+let signedIn: Promise<UserCredential> | undefined;
 /** Anonymous sign-in, needed before reading or writing the family book. */
-export function ensureSignedIn(app: FirebaseApp): Promise<unknown> {
+export function ensureSignedIn(app: FirebaseApp): Promise<UserCredential> {
   signedIn ??= signInAnonymously(getAuth(app));
   return signedIn;
 }

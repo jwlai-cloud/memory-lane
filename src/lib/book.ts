@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -8,6 +9,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   type Firestore,
 } from "firebase/firestore";
 import type { Detail, VoiceClip } from "./interview";
@@ -29,9 +31,37 @@ export function newBookId(): string {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 }
 
-export async function ensureBook(db: Firestore, bookId: string, name: string): Promise<void> {
+/** Creates the book if needed. The browser that creates it (its anonymous user) is the owner. */
+export async function ensureBook(db: Firestore, bookId: string, name: string, uid: string): Promise<void> {
   const ref = doc(db, "books", bookId);
-  if (!(await getDoc(ref)).exists()) await setDoc(ref, { name: name.slice(0, 80), createdAt: serverTimestamp() });
+  if (!(await getDoc(ref)).exists()) await setDoc(ref, { name: name.slice(0, 80), ownerUid: uid, createdAt: serverTimestamp() });
+}
+
+/** True if this user owns the book. Books made before owners existed are claimed by the creator's browser. */
+export async function ownsBook(db: Firestore, bookId: string, uid: string, mayClaim: boolean): Promise<boolean> {
+  const ref = doc(db, "books", bookId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return false;
+  const owner = snap.data().ownerUid as string | undefined;
+  if (owner) return owner === uid;
+  if (!mayClaim) return false;
+  // ponytail: first claim wins; only legacy books without an owner can be claimed (rules enforce it).
+  await updateDoc(ref, { ownerUid: uid });
+  return true;
+}
+
+export async function updateStory(db: Firestore, bookId: string, storyId: string, title: string, story: string): Promise<void> {
+  await updateDoc(doc(db, "books", bookId, "stories", storyId), { title: title.slice(0, 120), story: story.slice(0, 4000) });
+}
+
+/** Deletes a story and its voice clips (owner only). */
+export async function deleteStory(db: Firestore, bookId: string, storyId: string): Promise<void> {
+  await Promise.all(["0", "1", "2"].map((c) => deleteDoc(doc(db, "books", bookId, "stories", storyId, "clips", c))));
+  await deleteDoc(doc(db, "books", bookId, "stories", storyId));
+}
+
+export async function deleteQuestion(db: Firestore, bookId: string, qId: string): Promise<void> {
+  await deleteDoc(doc(db, "books", bookId, "questions", qId));
 }
 
 export async function bookName(db: Firestore, bookId: string): Promise<string | null> {

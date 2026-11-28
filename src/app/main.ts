@@ -1,5 +1,5 @@
 import type { GenerativeModel } from "firebase/ai";
-import { askQuestion, bookName, ensureBook, listClips, listQuestions, listStories, newBookId, saveClips, saveStory, type FamilyQuestion, type SavedStory } from "../lib/book";
+import { askQuestion, bookName, deleteQuestion, deleteStory, ensureBook, listClips, listQuestions, listStories, newBookId, ownsBook, saveClips, saveStory, updateStory, type FamilyQuestion, type SavedStory } from "../lib/book";
 import { loadConfig, type AppConfig } from "../lib/config";
 import { ensureSignedIn, initFirebase, traced, type Services } from "../lib/firebase";
 import { startInterview, type Detail, type Interview, type Line, type VoiceClip } from "../lib/interview";
@@ -43,6 +43,7 @@ let story: Story | null = null;
 let storyHandoff = ""; // why the story moved from Gemini Nano to the cloud, shown under the story
 let clips: VoiceClip[] = [];
 let savedStoryId = "";
+let owner = false; // this browser created the book, so it may edit and delete
 let narratorName = "";
 
 function safeGet(k: string) {
@@ -65,7 +66,7 @@ function showError(msg = "") {
 }
 function go(v: View) {
   for (const name of VIEWS) $(`v-${name}`).hidden = name !== v;
-  $("ask-card").hidden = !(sharedBook && v === "home");
+  $("ask-card").hidden = !(bookId && v === "home"); // family on the invite link, or you on your own screen once the book exists
   window.scrollTo({ top: 0 });
   showError();
 }
@@ -134,17 +135,19 @@ function storyCard(s: SavedStory) {
 $("btn-invite").onclick = async () => {
   const out = $("invite-out");
   try {
-    await ensureSignedIn(svc.app);
+    const { user } = await ensureSignedIn(svc.app);
     if (!bookId) {
       bookId = newBookId();
       safeSet("ml_book", bookId);
-      await ensureBook(svc.db, bookId, "Our family stories");
+      await ensureBook(svc.db, bookId, "Our family stories", user.uid);
+      owner = true;
     }
     const url = `${location.origin}/?book=${bookId}`;
     const input = el("input");
     input.value = url;
     input.readOnly = true;
     out.hidden = false;
+    $("ask-card").hidden = false;
     out.replaceChildren(el("span", "Send this link to your family. They can read the stories and ask questions."), input);
     if (navigator.share) await navigator.share({ title: "Our family stories", url }).catch(() => {});
     else await navigator.clipboard?.writeText(url).catch(() => {});
@@ -166,6 +169,25 @@ $("btn-ask").onclick = async () => {
     $("ask-out").textContent = `Couldn't send: ${(e as Error).message}`;
   }
 };
+
+function questionItem(q: FamilyQuestion) {
+  const li = el("li", `${q.text} (${q.from}) `);
+  if (owner) {
+    const x = el("button", "Remove", "link");
+    x.onclick = async () => {
+      try {
+        await deleteQuestion(svc.db, bookId, q.id);
+        familyQs = familyQs.filter((f) => f.id !== q.id);
+        li.remove();
+        $("family-q-card").hidden = !familyQs.length;
+      } catch (e) {
+        showError(`Couldn't remove the question: ${(e as Error).message}`);
+      }
+    };
+    li.append(x);
+  }
+  return li;
+}
 
 // ---------- add a photo ----------
 
@@ -218,7 +240,7 @@ async function openPhoto(url: string) {
   // Family questions waiting for this narrator.
   familyQs = bookId ? await listQuestions(svc.db, bookId).catch(() => []) : [];
   $("family-q-card").hidden = !familyQs.length;
-  $("family-q").replaceChildren(...familyQs.map((q) => el("li", `${q.text} (${q.from})`)));
+  $("family-q").replaceChildren(...familyQs.map(questionItem));
 
   // First look: Gemini Nano on-device, cloud fallback.
   const body = $("notes-body");
@@ -439,8 +461,48 @@ function showStory(saved: boolean) {
   $("story-badge").hidden = saved;
   renderVoices($("story-voices"), clips);
   $("btn-save").hidden = saved || !!sharedBook;
+  $("btn-edit").hidden = $("btn-delete").hidden = !(saved && owner && savedStoryId);
+  setEditing(false);
   $("save-out").textContent = "";
 }
+
+function setEditing(on: boolean) {
+  for (const id of ["story-title", "story-text"]) {
+    $(id).contentEditable = on ? "plaintext-only" : "false";
+    $(id).classList.toggle("editing", on);
+  }
+  $("btn-edit").textContent = on ? "Save changes" : "Edit";
+  if (on) $("story-title").focus();
+}
+
+$("btn-edit").onclick = async () => {
+  if (!story) return;
+  if ($("btn-edit").textContent === "Edit") return setEditing(true);
+  const title = $("story-title").innerText.trim() || story.title;
+  const text = $("story-text").innerText.split(/\n+/).map((p) => p.trim()).filter(Boolean).join("\n");
+  try {
+    await updateStory(svc.db, bookId, savedStoryId, title, text);
+    story = { ...story, title, story: text };
+    showStory(true);
+    $("save-out").textContent = "Changes saved.";
+    void renderBook();
+  } catch (e) {
+    showError(`Couldn't save the changes: ${(e as Error).message}`);
+  }
+};
+
+$("btn-delete").onclick = async () => {
+  if (!confirm("Delete this story and its voice clips from the family book? This can't be undone.")) return;
+  try {
+    await deleteStory(svc.db, bookId, savedStoryId);
+    savedStoryId = "";
+    story = null;
+    go("home");
+    void renderBook();
+  } catch (e) {
+    showError(`Couldn't delete the story: ${(e as Error).message}`);
+  }
+};
 
 $("btn-read").onclick = async () => {
   if (!story) return;
@@ -468,13 +530,14 @@ $("btn-save").onclick = async () => {
   const b = $<HTMLButtonElement>("btn-save");
   b.disabled = true;
   try {
-    await ensureSignedIn(svc.app);
+    const { user } = await ensureSignedIn(svc.app);
     if (!bookId) {
       bookId = newBookId();
       safeSet("ml_book", bookId);
     }
     const name = $<HTMLInputElement>("narrator").value.trim();
-    await ensureBook(svc.db, bookId, name ? `${name}'s stories` : "Our family stories");
+    await ensureBook(svc.db, bookId, name ? `${name}'s stories` : "Our family stories", user.uid);
+    owner ||= await ownsBook(svc.db, bookId, user.uid, !sharedBook);
     const img = await loadImage(photoUrl);
     savedStoryId = await saveStory(svc.db, bookId, story, toJpeg(img, img.naturalWidth, img.naturalHeight, 420, 0.72), details);
     if (clips.length) await saveClips(svc.db, bookId, savedStoryId, clips);
@@ -517,12 +580,17 @@ async function boot() {
     b.onclick = () => void downloadNano(notesModel, (p) => (b.textContent = `Downloading ${Math.round(p * 100)}%`)).then(async () => (nano = await nanoStatus(true)));
     $("v-home").querySelector(".hero")!.append(b);
   }
-  if (sharedBook) {
-    $("book-title").textContent = "Our family stories";
-    $("ask-card").hidden = false;
-  }
+  if (sharedBook) $("book-title").textContent = "Our family stories";
+  if (bookId) $("ask-card").hidden = false;
   // The family book is readable only by signed-in (anonymous) users who have its link.
-  if (bookId) await ensureSignedIn(svc.app).catch((e) => console.warn("sign-in failed", e));
+  if (bookId) {
+    try {
+      const { user } = await ensureSignedIn(svc.app);
+      owner = await ownsBook(svc.db, bookId, user.uid, !sharedBook);
+    } catch (e) {
+      console.warn("sign-in failed", e);
+    }
+  }
   await renderBook();
 }
 const ready = boot();

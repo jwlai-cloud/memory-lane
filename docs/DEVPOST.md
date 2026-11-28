@@ -1,10 +1,10 @@
 # Memory Lane — Devpost submission
 
-**Tagline:** Hold up an old family photo. Memory Lane asks about it, listens, and keeps the story, in your grandparent's own words and voice.
+**Tagline:** Hold up an old family photo. Memory Lane asks about it, listens, and keeps the story, in the storyteller's own words and voice.
 
 **Try it:** https://memory-lane-bhai.web.app (Chrome, desktop or phone)
 **Code:** https://github.com/jwlai-cloud/memory-lane (Apache-2.0)
-**Demo video:** https://youtu.be/dQdThLk99Q4 (3 min)
+**Demo video:** https://youtu.be/76fkf2fy0-Y (3 min)
 
 ---
 
@@ -113,7 +113,7 @@ The voice interview is cloud-only by design: Nano on the web is single-turn and 
 - **A real conversation, not a form.** In the demo, the interviewer asked the granddaughter's question by name, saved 12 facts while Grandma talked, and wrote a story where every fact came from the conversation.
 - **Every fallback is visible and was tested on the live site.** When Gemini TTS hit its daily limit, the notice appeared within about a second and Gemini Live started reading 3.3 s after the tap. When Nano is slow or its draft fails the check, the badge says why the cloud took over, for example "Cloud · 5.0 s · Nano took over 25 s".
 - **The real voice is kept.** Each story keeps up to three clips of the storyteller's own voice.
-- **$0 to run,** and no API key in the app: every call goes through Firebase AI Logic with App Check.
+- **$0 to run,** and no Gemini API key in the app: every call goes through Firebase AI Logic with App Check.
 
 ## What we learned
 
