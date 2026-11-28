@@ -111,7 +111,7 @@ The voice interview is cloud-only by design: Nano on the web is single-turn and 
 
 - **On-device by default, honest about it.** In our recorded demo, the photo's first look ran on Gemini Nano in 35.3 s on a laptop. The same step in the cloud took 5.2 s. The app shows both paths truthfully instead of hiding the trade-off.
 - **A real conversation, not a form.** In the demo, the interviewer asked the granddaughter's question by name, saved 12 facts while Grandma talked, and wrote a story where every fact came from the conversation.
-- **Every fallback is visible and was tested on the live site.** When Gemini TTS hit its daily limit, the notice appeared within about a second and Gemini Live started reading 3.3 s after the tap. When Nano is slow or its draft fails the check, the badge says why the cloud took over, for example "Cloud · 5.0 s · Nano took over 25 s".
+- **Every fallback is visible and was tested on the live site.** When Gemini TTS hit its daily limit, the notice appeared within about a second and Gemini Live started reading 3.3 s after the tap. When Nano is slow or its draft fails the check, the badge says why the cloud took over, for example "Cloud · 4.5 s · Gemini Nano was too slow".
 - **The real voice is kept.** Each story keeps up to three clips of the storyteller's own voice.
 - **$0 to run,** and no Gemini API key in the app: every call goes through Firebase AI Logic with App Check.
 

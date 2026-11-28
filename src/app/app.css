@@ -95,6 +95,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .pill { font: 700 12.5px var(--sans); padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--line); color: var(--muted); white-space: nowrap; }
 .pill.on_device { color: var(--device); border-color: currentColor; }
 .pill.in_cloud { color: var(--cloud); border-color: currentColor; }
+p.pill { display: inline-block; white-space: normal; border-radius: 14px; line-height: 1.4; } /* long notes (e.g. why the cloud wrote the story) wrap inside the border */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chip { font-size: 15px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
 #family-q { margin: 8px 0 0; padding-left: 20px; }
