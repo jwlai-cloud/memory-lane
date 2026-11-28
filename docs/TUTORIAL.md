@@ -11,7 +11,7 @@ A learning guide to the app: the architecture, each piece of Firebase AI Logic i
 ## 1. What it does, in one minute
 
 1. **Hold up an old photo.** Gemini Nano, running inside Chrome, takes a first look: the era, the setting, any handwriting, and three gentle questions.
-2. **Just talk.** A Gemini Live voice interviewer asks one question at a time, in any of nine languages, and saves the names, places and years it hears.
+2. **Just talk.** A Gemini Live voice interviewer asks one question at a time and saves the names, places and years it hears.
 3. **Get the story.** The conversation becomes a short first-person story, written on-device when possible, plus short clips of the storyteller's own voice.
 4. **Share it.** The family opens an invite link, reads and listens to the book, and asks new questions for the next interview.
 
@@ -103,7 +103,7 @@ await session.send([intro, photoAsImagePart], true);   // the photo, once
 - **Why not the SDK's `startAudioConversation()` helper?** It's simpler, but it hides the transcripts, and we need those to write the story. So we built our own small audio pipeline.
 - **Why send the photo once instead of streaming video?** Video sessions are limited to about 2 minutes; audio-only sessions allow about 15.
 - **Tools inside the conversation.** When the storyteller mentions a name or place, the model calls `save_detail`, and a chip appears on screen. Early on it calls `get_family_questions` to fetch what relatives asked. Gemini Live does the turn-taking, interruptions and tool calls; no agent framework is needed.
-- **Languages.** `speechConfig.languageCode` fixes speech recognition to the storyteller's language. Without it, English was sometimes transcribed as Chinese or Vietnamese. The story is always written in English for the family.
+- **Language.** `speechConfig.languageCode: "en-US"` fixes speech recognition to English. Without it, English was sometimes transcribed as Chinese or Vietnamese.
 
 ### 3.3 Her own voice: cutting clips from the mic
 **Function:** `cutClip()` in [`src/lib/interview.ts`](../src/lib/interview.ts), tested in [`src/lib/clip.test.ts`](../src/lib/clip.test.ts).

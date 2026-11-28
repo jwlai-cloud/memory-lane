@@ -289,10 +289,6 @@ $("btn-talk").onclick = async () => {
       ai: svc.ai,
       model: cfg.ml_live_model,
       voice: cfg.ml_live_voice,
-      language: (() => {
-        const sel = $<HTMLSelectElement>("lang");
-        return { code: sel.value, name: sel.selectedOptions[0]?.textContent?.replace(/\s*\(.*\)/, "") ?? "English" };
-      })(),
       photoB64,
       notes,
       narrator: $<HTMLInputElement>("narrator").value.trim(),

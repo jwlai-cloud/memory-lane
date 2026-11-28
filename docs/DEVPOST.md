@@ -20,7 +20,7 @@ Memory Lane turns one old photo and a few minutes of conversation into a family 
 
 1. **Family asks.** A relative opens an invite link and asks a question ("What was the wedding dress like?").
 2. **First look, on the device.** Hold up a photo. Gemini Nano reads it in Chrome: the era, the setting, handwriting on the print, and three gentle opening questions. No Nano? The same step falls back to Gemini in the cloud. A badge shows "On this device" or "Cloud" and how long it took.
-3. **Just talk.** A Gemini Live voice interviewer looks at the photo and asks one question at a time. While the storyteller talks, it saves names, places and years with function calls, and fetches the family's questions with a tool call, asking them by name. The storyteller can answer in any of 9 languages, or type.
+3. **Just talk.** A Gemini Live voice interviewer looks at the photo and asks one question at a time. While the storyteller talks, it saves names, places and years with function calls, and fetches the family's questions with a tool call, asking them by name. The storyteller can answer by voice or type.
 4. **The story.** Memory Lane writes a short first-person story in English from what was actually said. It tries Gemini Nano first, so the conversation can stay on the device, and falls back to a chain of cloud models.
 5. **Their own voice.** The app keeps the three longest answers as short audio clips from the storyteller's microphone, so the family can hear the real voice, not a synthetic one.
 6. **The family book.** Stories collect into a shared book: photo, story, quote and voice clips. Relatives read it from the invite link, send new questions for the next interview, and print it or save it as a PDF.
@@ -104,7 +104,7 @@ The voice interview is cloud-only by design: Nano on the web is single-turn and 
 - **Gemini Nano can stall on a cold start.** The first on-device call sometimes hung with no error. Every Nano call now races a timeout and falls back to the cloud, and the UI says where the result came from.
 - **Small models make things up.** In testing, Nano's story invented a quote the storyteller never said and slipped in stray characters. A trust check now rejects a story whose quote wasn't actually spoken, or which uses characters the storyteller never used, and hands it to the cloud. Cantonese words the storyteller really said are kept.
 - **The interviewer guessed.** Early versions assumed who was in the photo and invented family details. The prompt now keeps it on the photo, asks instead of guessing, saves only facts that were said, and quotes family questions word for word with the right name.
-- **The wrong language in transcripts.** Without a language hint, English speech was sometimes transcribed as Chinese or Vietnamese. A storyteller-language picker now sets the Live API `languageCode`.
+- **The wrong language in transcripts.** Without a language hint, English speech was sometimes transcribed as Chinese or Vietnamese. Setting the Live API `languageCode` to English fixed it, and the story writer trusts the facts the interviewer saved over the raw transcript.
 - **Free-plan limits.** Cloud Storage needs a paid plan, so thumbnails and 8 kHz WAV clips are stored as data URLs in Firestore, under the 1 MB document limit and enforced by the security rules. Gemini TTS allows only 10 requests a day on the free tier, so Read aloud falls back to Gemini Live reading the story word for word, then to the device's own voice, and tells the listener which one is reading.
 
 ## Accomplishments that we're proud of
@@ -129,7 +129,7 @@ The voice interview is cloud-only by design: Nano on the web is single-turn and 
 
 - An Android app using Firebase AI Logic's hybrid inference on Android, so a grandparent can use a phone they already have.
 - Longer voice recordings once we move to Cloud Storage, so a whole interview can be kept.
-- Stories written in the storyteller's own language as well as English.
+- More languages: interviews in the storyteller's own language, with the app and the story translated to match.
 - A printed hardcover family book.
 
 ## New or existing app?
