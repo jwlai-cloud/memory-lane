@@ -99,7 +99,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-w
 .chip { font-size: 15px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
 #family-q { margin: 8px 0 0; padding-left: 20px; }
 .field { display: block; margin-top: 16px; font-weight: 700; }
-.field input, .field select, .ask input, .ask textarea, .type-row input {
+.field input, .field select, .field textarea, .ask input, .ask textarea, .type-row input {
   width: 100%; margin-top: 6px; font: 18px var(--sans); padding: 13px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink);
 }
 
@@ -191,7 +191,7 @@ h2 { font-size: 34px; }
 .btn { border-color: var(--line); color: var(--ink); }
 .link, .back { color: var(--gold); }
 .card, .story-page, .book-page, .invite, .story-card { background: var(--paper-2); border-color: var(--line); box-shadow: inset 0 0 60px rgba(0,0,0,.35); }
-.field input, .field select, .ask input, .ask textarea, .type-row input { background: #141210; color: var(--ink); border-color: var(--line); border-radius: 3px; }
+.field input, .field select, .field textarea, .ask input, .ask textarea, .type-row input { background: #141210; color: var(--ink); border-color: var(--line); border-radius: 3px; }
 .chip { background: transparent; border-color: var(--line); color: var(--ink); }
 
 /* photos are instant prints taped onto the album page */
@@ -239,3 +239,14 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
   body { background-image: none; }
   .card, .story-page, .book-page { box-shadow: none; }
 }
+
+/* first-look progress */
+#notes-progress { width: 100%; height: 6px; margin-top: 12px; appearance: none; border: 0; border-radius: 3px; background: var(--line); overflow: hidden; accent-color: var(--gold); }
+#notes-progress::-webkit-progress-bar { background: var(--line); }
+#notes-progress::-webkit-progress-value { background: var(--gold); transition: width 1s linear; }
+#notes-progress::-moz-progress-bar { background: var(--gold); }
+#notes-progress:indeterminate { background: linear-gradient(90deg, var(--line) 30%, var(--gold) 50%, var(--line) 70%); background-size: 300% 100%; animation: notes-shimmer 1.4s linear infinite; }
+#notes-progress:indeterminate::-webkit-progress-bar { background: transparent; }
+#notes-progress:indeterminate::-moz-progress-bar { background: transparent; }
+@keyframes notes-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { #notes-progress:indeterminate { animation: none; background: var(--gold); opacity: .5; } }

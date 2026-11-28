@@ -264,8 +264,13 @@ async function openPhoto(url: string) {
   $("notes-q").replaceChildren();
   const onDevice = nano === "available";
   const t0 = performance.now();
+  const bar = $<HTMLProgressElement>("notes-progress");
+  bar.hidden = false;
   const tick = () => {
     const s = Math.round((performance.now() - t0) / 1000);
+    // Fills over Nano's 25 s window; no value (a moving bar) while the cloud answers.
+    if (onDevice && s < 25) bar.value = s;
+    else bar.removeAttribute("value");
     body.textContent = !onDevice
       ? "Looking at your photo…"
       : s < 25
@@ -286,6 +291,7 @@ async function openPhoto(url: string) {
       return r ?? (await cloud());
     });
     clearInterval(timer);
+    bar.hidden = true;
     notes = n;
     body.className = "notes-body";
     body.textContent = [n.era && `${n.era}.`, n.setting && `${n.setting}.`, n.people, n.handwriting && `Written on it: “${n.handwriting}”.`].filter(Boolean).join(" ");
@@ -295,6 +301,7 @@ async function openPhoto(url: string) {
     $("notes-q").replaceChildren(...n.questions.map((q) => el("span", q, "chip")));
   } catch (e) {
     clearInterval(timer);
+    bar.hidden = true;
     body.className = "notes-body";
     body.textContent = "We couldn't take a first look at this photo, but you can still start talking.";
     showError("The first look didn't work this time. You can still start talking about the photo.", e);
@@ -312,6 +319,14 @@ $("btn-talk").onclick = async () => {
   $<HTMLImageElement>("talk-photo").src = photoUrl;
   $("transcript").replaceChildren();
   $("saved").replaceChildren();
+  // A question typed on the photo page joins the family questions for this interview (and the book, if there is one).
+  const qText = $<HTMLTextAreaElement>("photo-q").value.trim();
+  if (qText) {
+    const from = $<HTMLInputElement>("photo-q-from").value.trim() || "Family";
+    familyQs = [{ id: "", text: qText, from }, ...familyQs];
+    if (bookId) void askQuestion(svc.db, bookId, qText, from).catch((e) => console.warn(e));
+    $<HTMLTextAreaElement>("photo-q").value = "";
+  }
   const bubbles = new Map<Line, HTMLElement>();
   try {
     interview = await startInterview({

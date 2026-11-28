@@ -66,6 +66,7 @@
             <span id="notes-badge" class="pill"></span>
           </div>
           <p id="notes-body" class="notes-body"></p>
+          <progress id="notes-progress" max="25" hidden></progress>
           <div id="notes-q" class="chips"></div>
         </div>
         <div class="card" id="family-q-card" hidden>
@@ -74,6 +75,12 @@
         </div>
         <label class="field">Who's telling the story?
           <input id="narrator" type="text" placeholder="e.g. Grandma Rose" maxlength="40" />
+        </label>
+        <label class="field">A question for the interview <span class="small muted">(optional)</span>
+          <textarea id="photo-q" rows="2" maxlength="200" placeholder="e.g. Where was this taken?"></textarea>
+        </label>
+        <label class="field">Asked by <span class="small muted">(optional)</span>
+          <input id="photo-q-from" type="text" maxlength="40" placeholder="Your name, e.g. Mei" />
         </label>
         <button class="big primary wide" id="btn-talk"><span class="ic ic-mic"></span>Start talking</button>
         <p class="small muted center">The conversation runs on Gemini Live in the cloud. The first look at your photo ran <span id="notes-where">on this device</span>.</p>
