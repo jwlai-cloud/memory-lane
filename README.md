@@ -2,6 +2,8 @@
 
 **Try it: https://memory-lane-bhai.web.app** (Chrome on desktop or phone; on-device Gemini Nano needs Chrome 139+ on desktop, and phones use the cloud)
 
+**Demo video: https://youtu.be/dQdThLk99Q4** (3 min)
+
 Every old family photo has a story, and too often the only person who knows it is a grandparent. Memory Lane helps families keep those stories before they're lost.
 
 1. **Hold up an old photo.** Gemini Nano takes a first look **on your device**: the era, the setting, handwriting on the print, and three gentle questions to start with. Private family photos don't need to be uploaded.

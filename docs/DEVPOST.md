@@ -4,6 +4,7 @@
 
 **Try it:** https://memory-lane-bhai.web.app (Chrome, desktop or phone)
 **Code:** https://github.com/jwlai-cloud/memory-lane (Apache-2.0)
+**Demo video:** https://youtu.be/dQdThLk99Q4 (3 min)
 
 ---
 
