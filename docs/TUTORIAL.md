@@ -30,6 +30,19 @@ Two zones:
 
 There is **no server of our own**. The app talks to Firebase directly. That's the main point of Firebase AI Logic.
 
+### Where each step runs
+
+The private, single-shot steps run on the device when Gemini Nano is there. The live conversation can't: Firebase AI Logic's on-device inference is single-turn text generation only, and the Gemini Live API isn't supported on the device ([hybrid inference docs](https://firebase.google.com/docs/ai-logic/hybrid-on-device-inference)).
+
+| Step | Where | Why |
+|---|---|---|
+| First look at the photo | **On this device**, then cloud | One image in, JSON out: what on-device inference supports. The family photo isn't uploaded. |
+| Writing the story | **On this device**, then cloud | One prompt in, text out. The conversation can stay local. |
+| Voice interview | **Cloud** | Live audio both ways, many turns and tool calls: none of these run on the device. |
+| Read aloud | **Cloud**, device voice last | Nano produces no audio. Gemini TTS, then Gemini Live, then the device's own voice. |
+
+On-device Gemini Nano needs Chrome 139 or later on desktop. On phones, the same steps run in the cloud.
+
 ### The full journey
 
 ![One photo, one story](diagrams/interview.png)
