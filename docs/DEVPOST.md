@@ -121,6 +121,8 @@ The voice interview is cloud-only by design: Nano on the web is single-turn and 
 
 ## What's next
 
+- A private offline mode for the interview: Chrome's speech recognition, Gemini Nano for the next question, and the device's own voice. Today Firebase AI Logic's on-device inference is single-turn text only, and the Gemini Live API isn't supported on-device, so the live voice interview runs in the cloud.
+
 - An Android app using Firebase AI Logic's hybrid inference on Android, so a grandparent can use a phone they already have.
 - Longer voice recordings once we move to Cloud Storage, so a whole interview can be kept.
 - Stories written in the storyteller's own language as well as English.
@@ -137,7 +139,7 @@ Firebase AI Logic, Gemini Nano, Chrome Prompt API, Gemini Live API, Gemini API, 
 ## Testing instructions for judges
 
 1. Open https://memory-lane-bhai.web.app in Chrome and tap the wedding photo, or take a photo of a real one.
-2. Optional: to see the first look run on your device, enable Gemini Nano in Chrome (`chrome://flags`, "Prompt API for Gemini Nano"). Without it, the same step runs in the cloud.
+2. Optional: to see the first look and the story run on your device, use Chrome 139+ on desktop with Gemini Nano enabled (`chrome://flags`, "Prompt API for Gemini Nano"). On phones and other browsers, the same steps run in the cloud.
 3. Tap **Start talking** and allow the microphone. No mic? Type your answers; Memory Lane still talks.
 4. Tap **Finish & write the story**, then **Save to family book**, then **Invite family** to see the relatives' view.
 
