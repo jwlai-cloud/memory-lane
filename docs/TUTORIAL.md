@@ -135,6 +135,7 @@ books/{bookId}/questions/{id}          text, from
 
 ### 3.6 Remote Config and Read aloud
 **API docs:** [Change the model name remotely with Remote Config](https://firebase.google.com/docs/ai-logic/change-model-name-remotely) · [Generate speech (Gemini TTS)](https://firebase.google.com/docs/ai-logic/generate-speech)
+- **Performance Monitoring** (`traced()` in [`src/lib/firebase.ts`](../src/lib/firebase.ts)) records page load and network timings automatically, plus custom traces `first_look` and `write_story`, each tagged `ran: on_device` or `in_cloud`. That gives real-world numbers for how much slower or faster Nano is than the cloud. ([Docs](https://firebase.google.com/docs/perf-mon/get-started-web))
 - **Remote Config** ([`src/lib/config.ts`](../src/lib/config.ts)) holds every model name, the fallback chain and the interviewer's voice, so a model can be swapped without redeploying.
 - **Read aloud** ([`src/lib/speech.ts`](../src/lib/speech.ts)) asks a Gemini TTS model for audio and plays the 24 kHz PCM it returns. The free tier allows only 10 TTS requests a day, so there are two fallbacks: Gemini Live reads the story word for word in the same Kore voice (a system instruction tells it not to change a word), and then the device's own voice (Web Speech API). The app tells the listener which one is reading.
 

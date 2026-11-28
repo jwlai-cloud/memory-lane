@@ -38,6 +38,7 @@ Memory Lane turns one old photo and a few minutes of conversation into a family 
   - **Anonymous Auth.**
   - **App Check** on every AI Logic call.
   - **Remote Config** for every model name and the interviewer's voice.
+  - **Performance Monitoring:** custom traces `first_look` and `write_story`, each tagged `ran: on_device` or `in_cloud`, so the console compares Gemini Nano with the cloud on real devices.
   - **Hosting.**
 - **Cost:** $0. The project runs on the free Spark plan with no billing account, so it can't create a bill.
 
@@ -134,7 +135,7 @@ New. Memory Lane was built from scratch during the submission period (November 2
 
 ## Built with
 
-Firebase AI Logic, Gemini Nano, Chrome Prompt API, Gemini Live API, Gemini API, Gemini TTS, Firebase App Check, Cloud Firestore, Firebase Authentication, Firebase Remote Config, Firebase Hosting, TypeScript, Vite, Web Audio API, AudioWorklet, PWA
+Firebase AI Logic, Gemini Nano, Chrome Prompt API, Gemini Live API, Gemini API, Gemini TTS, Firebase App Check, Cloud Firestore, Firebase Authentication, Firebase Remote Config, Firebase Performance Monitoring, Firebase Hosting, TypeScript, Vite, Web Audio API, AudioWorklet, PWA
 
 ## Testing instructions for judges
 

@@ -1,7 +1,7 @@
 import type { GenerativeModel } from "firebase/ai";
 import { askQuestion, bookName, ensureBook, listClips, listQuestions, listStories, newBookId, saveClips, saveStory, type FamilyQuestion, type SavedStory } from "../lib/book";
 import { loadConfig, type AppConfig } from "../lib/config";
-import { ensureSignedIn, initFirebase, type Services } from "../lib/firebase";
+import { ensureSignedIn, initFirebase, traced, type Services } from "../lib/firebase";
 import { startInterview, type Detail, type Interview, type Line, type VoiceClip } from "../lib/interview";
 import { downloadNano, nanoStatus, type NanoStatus } from "../lib/nano";
 import { makeNotesModel, readPhoto, type PhotoNotes } from "../lib/notes";
@@ -229,11 +229,14 @@ async function openPhoto(url: string) {
   $("notes-q").replaceChildren();
   try {
     const sleep = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
-    const first = readPhoto(notesModel, photoB64);
-    // ponytail: on-device can stall on a cold start; after 25 s ask the cloud instead.
-    let n = nano === "available" ? await Promise.race([first, sleep(25_000)]) : await first;
-    const handedOff = !n;
-    if (!n) n = await readPhoto(makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false), photoB64);
+    let handedOff = false;
+    const n = await traced(svc.perf, "first_look", async () => {
+      const first = readPhoto(notesModel, photoB64);
+      // ponytail: on-device can stall on a cold start; after 25 s ask the cloud instead.
+      const r = nano === "available" ? await Promise.race([first, sleep(25_000)]) : await first;
+      handedOff = !r;
+      return r ?? (await readPhoto(makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false), photoB64));
+    });
     notes = n;
     body.className = "notes-body";
     body.textContent = [n.era && `${n.era}.`, n.setting && `${n.setting}.`, n.people, n.handwriting && `Written on it: “${n.handwriting}”.`].filter(Boolean).join(" ");
@@ -332,15 +335,16 @@ $("btn-finish").onclick = async () => {
     const prompt = storyPrompt(said, details, notes, $<HTMLInputElement>("narrator").value.trim());
     const sleep = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
     // On-device first (private); the cloud chain if Nano isn't available, stalls, or fails.
-    let s: Story | null = null;
     storyHandoff = "";
-    if (nano === "available") {
-      s = await Promise.race([writeStory(storyModel, prompt).catch(() => null), sleep(40_000)]);
-      if (!s) storyHandoff = "Gemini Nano didn't finish in 40 s, so ";
-      else if (!trustworthy(s, said)) { s = null; storyHandoff = "Gemini Nano's draft didn't match what was said, so "; } // invented quote or stray characters
-    }
-    if (!s) s = await writeInCloud(prompt);
-    story = s;
+    story = await traced(svc.perf, "write_story", async () => {
+      let s: Story | null = null;
+      if (nano === "available") {
+        s = await Promise.race([writeStory(storyModel, prompt).catch(() => null), sleep(40_000)]);
+        if (!s) storyHandoff = "Gemini Nano didn't finish in 40 s, so ";
+        else if (!trustworthy(s, said)) { s = null; storyHandoff = "Gemini Nano's draft didn't match what was said, so "; } // invented quote or stray characters
+      }
+      return s ?? (await writeInCloud(prompt));
+    });
     showStory(false);
   } catch (e) {
     showError(`Couldn't write the story: ${(e as Error).message}`);

@@ -23,7 +23,7 @@ Built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/) 
 
 The app always shows where each step ran: **On this device** or **Cloud**.
 
-Also used: **Firestore** (family books, stories with small thumbnails, family questions; fixed-shape security rules), **Anonymous Auth**, **Remote Config** (every model name and the interviewer's voice), **App Check**, **Firebase Hosting**.
+Also used: **Firestore** (family books, stories with small thumbnails, family questions; fixed-shape security rules), **Anonymous Auth**, **Remote Config** (every model name and the interviewer's voice), **App Check**, **Performance Monitoring** (custom traces for the first look and the story, tagged with where they ran), **Firebase Hosting**.
 
 ## How it works
 See [docs/TUTORIAL.md](docs/TUTORIAL.md) for the architecture diagrams, the code behind each step, and how this compares with ADK and LangGraph.

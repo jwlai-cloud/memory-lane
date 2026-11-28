@@ -3,6 +3,7 @@ import { CustomProvider, initializeAppCheck } from "firebase/app-check";
 import { getAI, GoogleAIBackend, type AI } from "firebase/ai";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getAuth, signInAnonymously } from "firebase/auth";
+import { getPerformance, trace, type FirebasePerformance } from "firebase/performance";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -13,6 +14,7 @@ export interface Services {
   app: FirebaseApp;
   ai: AI;
   db: Firestore;
+  perf: FirebasePerformance;
 }
 
 const env = import.meta.env;
@@ -31,10 +33,11 @@ export function initFirebase(): Services {
   }
   const app = initializeApp(config);
 
-  // App Check is required by Firebase AI Logic. reCAPTCHA can't run in an
-  // extension (MV3 blocks remote scripts and chrome-extension:// isn't a
-  // domain), so we use the debug provider, which the hackathon accepts.
-  // The CustomProvider is never asked for a token while a debug token is set.
+  // App Check protects every Firebase AI Logic call. The hosted demo uses the
+  // debug provider with a judging-only token (the hackathon allows it); for
+  // production, swap in ReCaptchaEnterpriseProvider or ReCaptchaV3Provider and
+  // turn on enforcement. The CustomProvider is never asked for a token while a
+  // debug token is set.
   globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = env.VITE_APPCHECK_DEBUG_TOKEN || true;
   initializeAppCheck(app, {
     provider: new CustomProvider({
@@ -47,12 +50,30 @@ export function initFirebase(): Services {
     app,
     ai: getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }),
     db: getFirestore(app),
+    // Performance Monitoring: page load and network timings automatically, plus the custom traces below.
+    perf: getPerformance(app),
   };
 }
 
 let signedIn: Promise<unknown> | undefined;
-/** Anonymous sign-in, only needed before writing to the shared blocklist. */
+/** Anonymous sign-in, needed before reading or writing the family book. */
 export function ensureSignedIn(app: FirebaseApp): Promise<unknown> {
   signedIn ??= signInAnonymously(getAuth(app));
   return signedIn;
+}
+
+/**
+ * Times one AI step as a Performance Monitoring trace, tagged with where it ran
+ * ("on_device" or "in_cloud"), so the console compares Gemini Nano with the cloud.
+ */
+export async function traced<T extends { source: string }>(perf: FirebasePerformance, name: string, run: () => Promise<T>): Promise<T> {
+  const t = trace(perf, name);
+  t.start();
+  try {
+    const out = await run();
+    t.putAttribute("ran", out.source);
+    return out;
+  } finally {
+    t.stop();
+  }
 }
