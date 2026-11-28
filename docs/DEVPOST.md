@@ -82,6 +82,16 @@ if (s && !trustworthy(s, said)) s = null;   // invented quote or stray character
 if (!s) s = await writeInCloud(prompt);      // ONLY_IN_CLOUD, across a chain of models
 ```
 
+**4. Read aloud has its own fallback chain** ([src/lib/speech.ts#L18-L36](https://github.com/jwlai-cloud/memory-lane/blob/main/src/lib/speech.ts#L18-L36), Gemini Live as a narrator in [#L54](https://github.com/jwlai-cloud/memory-lane/blob/main/src/lib/speech.ts#L54)):
+
+```ts
+try { const pcm = await ttsAudio(ai, ttsModel, text); onReader("tts"); return await playAll([pcm]); } catch {}  // Gemini TTS
+try { onReader("live"); return await liveRead(ai, liveModel, text); } catch {}  // Gemini Live reads it word for word
+onReader("device"); return speakWithBrowser(text);                                 // the device's own voice
+```
+
+The free tier allows only 10 Gemini TTS requests a day. When they run out, Gemini Live reads the story in the same voice, told by a system instruction not to change a word, and the app shows a notice: "Gemini TTS has reached today's free limit, so Gemini Live is reading instead." The demo video shows this happening on the live site.
+
 The voice interview is cloud-only by design: Nano on the web is single-turn and has no audio or tools, so the live conversation runs on the Gemini Live API.
 
 ## Challenges we ran into
@@ -97,10 +107,13 @@ The voice interview is cloud-only by design: Nano on the web is single-turn and 
 
 - **On-device by default, honest about it.** In our recorded demo, the photo's first look ran on Gemini Nano in 35.3 s on a laptop. The same step in the cloud took 5.2 s. The app shows both paths truthfully instead of hiding the trade-off.
 - **A real conversation, not a form.** In the demo, the interviewer asked the granddaughter's question by name, saved 12 facts while Grandma talked, and wrote a story where every fact came from the conversation.
+- **Every fallback is visible and was tested on the live site.** When Gemini TTS hit its daily limit, the notice appeared within about a second and Gemini Live started reading 3.3 s after the tap. When Nano is slow or its draft fails the check, the badge says why the cloud took over, for example "Cloud · 5.0 s · Nano took over 25 s".
 - **The real voice is kept.** Each story keeps up to three clips of the storyteller's own voice.
 - **$0 to run,** and no API key in the app: every call goes through Firebase AI Logic with App Check.
 
 ## What we learned
+
+- Free quotas shape the design. Gemini TTS allows 10 requests a day, so a second Firebase AI Logic model, Gemini Live, became the backup narrator. It costs nothing extra and keeps the same voice.
 
 - Hybrid AI is a product decision as much as a technical one. On-device is private and free, but slower to start and less reliable. The fallback, the timeouts and a visible "where it ran" badge matter as much as the model.
 - A small on-device model needs guardrails that a big model rarely does. A cheap check against the source transcript caught the errors that mattered.
