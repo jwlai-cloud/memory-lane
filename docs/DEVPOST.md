@@ -93,6 +93,8 @@ onReader("device"); return speakWithBrowser(text);                              
 
 The free tier allows only 10 Gemini TTS requests a day. When they run out, Gemini Live reads the story in the same voice, told by a system instruction not to change a word, and the app shows a notice: "Gemini TTS has reached today's free limit, so Gemini Live is reading instead." The demo video shows this happening on the live site.
 
+**5. Every handoff is measured.** Firebase Performance Monitoring times the first look and the story as custom traces, each tagged with where it ran (`traced()` in [src/lib/firebase.ts](https://github.com/jwlai-cloud/memory-lane/blob/main/src/lib/firebase.ts)), so the console compares Gemini Nano with the cloud on real devices.
+
 The voice interview is cloud-only by design: Nano on the web is single-turn and has no audio or tools, so the live conversation runs on the Gemini Live API.
 
 ## Challenges we ran into
