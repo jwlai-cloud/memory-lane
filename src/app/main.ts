@@ -60,7 +60,9 @@ function safeSet(k: string, v: string) {
     /* private mode */
   }
 }
-function showError(msg = "") {
+/** A friendly pop-up message. Technical details go to the console, never on screen. Tap to close. */
+function showError(msg = "", err?: unknown) {
+  if (err) console.warn(msg, err);
   $("error").textContent = msg;
   $("error").hidden = !msg;
 }
@@ -108,7 +110,8 @@ async function renderBook() {
     bookStories = items;
     $("btn-open-book").hidden = false;
   } catch (e) {
-    box.replaceChildren(el("p", `Couldn't load the book: ${(e as Error).message}`, "empty"));
+    box.replaceChildren(el("p", "We couldn't load your family book right now. Check your internet, then refresh the page.", "empty"));
+    console.warn(e);
   }
 }
 
@@ -152,7 +155,7 @@ $("btn-invite").onclick = async () => {
     if (navigator.share) await navigator.share({ title: "Our family stories", url }).catch(() => {});
     else await navigator.clipboard?.writeText(url).catch(() => {});
   } catch (e) {
-    showError(`Couldn't create the invite: ${(e as Error).message}`);
+    showError("We couldn't make the invite link. Check your internet and try again.", e);
   }
 };
 
@@ -166,7 +169,8 @@ $("btn-ask").onclick = async () => {
     $<HTMLTextAreaElement>("ask-text").value = "";
     $("ask-out").textContent = "Sent. It will come up in the next story.";
   } catch (e) {
-    $("ask-out").textContent = `Couldn't send: ${(e as Error).message}`;
+    $("ask-out").textContent = "We couldn't send your question. Check your internet and try again.";
+    console.warn(e);
   }
 };
 
@@ -181,7 +185,7 @@ function questionItem(q: FamilyQuestion) {
         li.remove();
         $("family-q-card").hidden = !familyQs.length;
       } catch (e) {
-        showError(`Couldn't remove the question: ${(e as Error).message}`);
+        showError("We couldn't remove that question. Please try again.", e);
       }
     };
     li.append(x);
@@ -200,7 +204,7 @@ $("btn-camera").onclick = async () => {
     go("camera");
     await v.play();
   } catch (e) {
-    showError(`Camera not available (${(e as Error).message}). Try "Choose a photo".`);
+    showError("We couldn't use the camera. Allow camera access for this site, or use Choose a photo.", e);
   }
 };
 const closeCam = () => {
@@ -224,8 +228,13 @@ $<HTMLInputElement>("file").onchange = async (ev) => {
 };
 
 async function openPhoto(url: string) {
-  await ready; // a photo tapped during start-up waits for Firebase and the models
-  const img = await loadImage(url);
+  showError();
+  let img: HTMLImageElement;
+  try {
+    img = await loadImage(url);
+  } catch {
+    return showError("We couldn't open this photo. If it's in OneDrive or iCloud, download it to this device first. If it's a HEIC photo from an iPhone or Mac, save it as JPEG.");
+  }
   photoUrl = toJpeg(img, img.naturalWidth, img.naturalHeight, 1024, 0.85);
   photoB64 = photoUrl.split(",")[1];
   notes = null;
@@ -236,6 +245,11 @@ async function openPhoto(url: string) {
   savedStoryId = "";
   $<HTMLImageElement>("photo").src = photoUrl;
   go("photo");
+  $("family-q-card").hidden = true;
+  $("notes-badge").textContent = "";
+  $("notes-body").className = "notes-body loading";
+  $("notes-body").textContent = "Getting ready…";
+  await ready; // a photo tapped during start-up shows at once, then waits for Firebase and the models
 
   // Family questions waiting for this narrator.
   familyQs = bookId ? await listQuestions(svc.db, bookId).catch(() => []) : [];
@@ -245,31 +259,45 @@ async function openPhoto(url: string) {
   // First look: Gemini Nano on-device, cloud fallback.
   const body = $("notes-body");
   body.className = "notes-body loading";
-  body.textContent = nano === "available" ? "Looking at your photo on this device…" : "Looking at your photo…";
   $("notes-badge").textContent = "";
   $("notes-badge").className = "pill";
   $("notes-q").replaceChildren();
+  const onDevice = nano === "available";
+  const t0 = performance.now();
+  const tick = () => {
+    const s = Math.round((performance.now() - t0) / 1000);
+    body.textContent = !onDevice
+      ? "Looking at your photo…"
+      : s < 25
+        ? `Looking at your photo on this device… ${s} s. This keeps it private, but can take up to 30 seconds.`
+        : `Gemini Nano is slow right now, so we're asking the cloud instead… ${s} s`;
+  };
+  tick();
+  const timer = setInterval(tick, 1000);
   try {
     const sleep = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
     let handedOff = false;
+    const cloud = () => readPhoto(makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false, true), photoB64);
     const n = await traced(svc.perf, "first_look", async () => {
-      const first = readPhoto(notesModel, photoB64);
-      // ponytail: on-device can stall on a cold start; after 25 s ask the cloud instead.
-      const r = nano === "available" ? await Promise.race([first, sleep(25_000)]) : await first;
+      if (!onDevice) return cloud();
+      // ponytail: on-device can stall on a cold start or fail; after 25 s (or an error) ask the cloud instead.
+      const r = await Promise.race([readPhoto(notesModel, photoB64).catch(() => null), sleep(25_000)]);
       handedOff = !r;
-      return r ?? (await readPhoto(makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false), photoB64));
+      return r ?? (await cloud());
     });
+    clearInterval(timer);
     notes = n;
     body.className = "notes-body";
     body.textContent = [n.era && `${n.era}.`, n.setting && `${n.setting}.`, n.people, n.handwriting && `Written on it: “${n.handwriting}”.`].filter(Boolean).join(" ");
-    $("notes-badge").textContent = n.source === "on_device" ? `● On this device · ${(n.ms / 1000).toFixed(1)} s` : `● Cloud · ${(n.ms / 1000).toFixed(1)} s${handedOff ? " · Nano took over 25 s" : ""}`;
+    $("notes-badge").textContent = n.source === "on_device" ? `● On this device · ${(n.ms / 1000).toFixed(1)} s` : `● Cloud · ${(n.ms / 1000).toFixed(1)} s${handedOff ? " · Gemini Nano was too slow" : ""}`;
     $("notes-badge").className = `pill ${n.source}`;
     $("notes-where").textContent = n.source === "on_device" ? "on this device, so the photo wasn't uploaded" : "in the cloud";
     $("notes-q").replaceChildren(...n.questions.map((q) => el("span", q, "chip")));
   } catch (e) {
+    clearInterval(timer);
     body.className = "notes-body";
-    body.textContent = "Couldn't take a first look, but you can still start talking.";
-    console.warn(e);
+    body.textContent = "We couldn't take a first look at this photo, but you can still start talking.";
+    showError("The first look didn't work this time. You can still start talking about the photo.", e);
   }
 }
 
@@ -279,6 +307,7 @@ const STATE_LABEL = { connecting: "Connecting…", listening: "Listening", speak
 const TYPE_LABEL: Record<string, string> = { person: "Person", place: "Place", year: "Year", event: "Event", object: "Object", feeling: "Feeling" };
 
 $("btn-talk").onclick = async () => {
+  await ready;
   go("talk");
   $<HTMLImageElement>("talk-photo").src = photoUrl;
   $("transcript").replaceChildren();
@@ -317,13 +346,13 @@ $("btn-talk").onclick = async () => {
       onState: (s, msg) => {
         $("talk-state").textContent = STATE_LABEL[s];
         $("orb").className = `orb ${s}`;
-        if (s === "error") showError(`The conversation stopped: ${msg}`);
+        if (s === "error") showError("The conversation was interrupted. You can type your answers below, or go back and start again.", msg);
       },
     });
   } catch (e) {
     $("orb").className = "orb";
     $("talk-state").textContent = "Couldn't start";
-    showError(`Couldn't start the conversation: ${(e as Error).message}. You can type your answers instead.`);
+    showError("We couldn't start the conversation. Check your internet and microphone, or type your answers below.", e);
   }
 };
 
@@ -343,7 +372,7 @@ $("btn-finish").onclick = async () => {
   const heard = [...(interview?.transcript() ?? []), ...lines].some((l) => l.who === "narrator" && l.text.trim().length > 10);
   if (!heard) return showError("Nothing has been told yet. Say a little about the photo first, or type it below.");
   b.disabled = true;
-  b.textContent = nano === "available" ? "Writing the story on this device…" : "Writing the story…";
+  b.textContent = nano === "available" ? "Writing the story on this device… this can take up to a minute" : "Writing the story…";
   const said = [...(interview?.transcript() ?? []), ...lines];
   clips = interview?.clips(3) ?? [];
   narratorName = $<HTMLInputElement>("narrator").value.trim();
@@ -365,7 +394,7 @@ $("btn-finish").onclick = async () => {
     });
     showStory(false);
   } catch (e) {
-    showError(`Couldn't write the story: ${(e as Error).message}`);
+    showError("We couldn't write the story just now. Please try again in a moment.", e);
   }
   b.disabled = false;
   b.textContent = "Finish & write the story";
@@ -483,7 +512,7 @@ $("btn-edit").onclick = async () => {
     $("save-out").textContent = "Changes saved.";
     void renderBook();
   } catch (e) {
-    showError(`Couldn't save the changes: ${(e as Error).message}`);
+    showError("We couldn't save your changes. Please try again.", e);
   }
 };
 
@@ -496,7 +525,7 @@ $("btn-delete").onclick = async () => {
     go("home");
     void renderBook();
   } catch (e) {
-    showError(`Couldn't delete the story: ${(e as Error).message}`);
+    showError("We couldn't delete the story. Please try again.", e);
   }
 };
 
@@ -516,7 +545,7 @@ $("btn-read").onclick = async () => {
     };
     await speak(svc.ai, cfg.ml_tts_model, cfg.ml_live_model, `${story.title}. ${story.story}`, (r) => ($("save-out").textContent = note[r]));
   } catch (e) {
-    showError(`Couldn't read aloud: ${(e as Error).message}`);
+    showError("Read aloud isn't working right now. Please try again later.", e);
   }
   b.textContent = "Read aloud";
 };
@@ -541,7 +570,7 @@ $("btn-save").onclick = async () => {
     b.hidden = true;
     void renderBook();
   } catch (e) {
-    showError(`Couldn't save: ${(e as Error).message}`);
+    showError("We couldn't save the story to your book. Check your internet and try again.", e);
   }
   b.disabled = false;
 };
@@ -564,7 +593,7 @@ async function boot() {
   try {
     svc = initFirebase();
   } catch (e) {
-    return showError((e as Error).message);
+    return showError("Memory Lane couldn't start. Please refresh the page.", e);
   }
   cfg = await loadConfig(svc.app);
   notesModel = makeNotesModel(svc.ai, cfg.ml_notes_cloud_model, false);
@@ -590,6 +619,9 @@ async function boot() {
   await renderBook();
 }
 const ready = boot();
+$("error").onclick = () => showError();
+// Anything unexpected still gets a friendly message instead of silence.
+window.addEventListener("unhandledrejection", (ev) => showError("Something went wrong. Please try again.", ev.reason));
 
 // ---------- full-screen photo viewer (pinch / wheel / double-tap zoom, drag to pan) ----------
 

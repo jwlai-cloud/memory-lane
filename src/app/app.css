@@ -222,7 +222,9 @@ blockquote { border-left-color: var(--gold); }
 .voice .play { background: var(--gold); color: #1c1916; }
 .voice.playing .play { background: var(--ink); }
 .book-cover { border-bottom: 1px dashed var(--line); }
-.error { color: #ff8a7a; }
+.error { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); margin: 0; z-index: 50;
+  background: #2a1d17; color: var(--ink); border: 1px solid var(--gold); border-radius: 12px; padding: 14px 44px 14px 16px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.5); cursor: pointer; }
+.error::after { content: "\00d7"; position: absolute; right: 16px; top: 10px; font-size: 22px; color: var(--muted); }
 /* instant-film stripe across the top of every page */
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 40;
   background: linear-gradient(90deg, #d9472b 0 20%, #f19a2b 0 40%, #f2c72e 0 60%, #5b9a5a 0 80%, #3a7fc1 0); }

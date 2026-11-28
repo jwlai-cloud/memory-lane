@@ -51,9 +51,9 @@ Reply as JSON.`;
  * Hybrid: Gemini Nano reads the photo on-device first, so private family
  * photos don't leave the device; cloud fallback when Nano isn't available.
  */
-export function makeNotesModel(ai: AI, cloudModel: string, onDeviceOnly: boolean): GenerativeModel {
+export function makeNotesModel(ai: AI, cloudModel: string, onDeviceOnly: boolean, cloudOnly = false): GenerativeModel {
   return getGenerativeModel(ai, {
-    mode: onDeviceOnly ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.PREFER_ON_DEVICE,
+    mode: onDeviceOnly ? InferenceMode.ONLY_ON_DEVICE : cloudOnly ? InferenceMode.ONLY_IN_CLOUD : InferenceMode.PREFER_ON_DEVICE,
     onDeviceParams: {
       createOptions: {
         expectedInputs: [{ type: "text", languages: ["en"] }, { type: "image" }],
