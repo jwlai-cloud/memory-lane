@@ -74,8 +74,8 @@ The voice interview is cloud-only by design: Nano on the web is single-turn and 
 
 ## Accomplishments that we're proud of
 
-- **It's honest about where things run.** In our recording, Nano took 35.3 s for the first look and the cloud took 5.2 s. We show both rather than pretend on-device is free.
-- **It feels like a conversation, not a form.** In the demo, the interviewer asked the granddaughter's question by name, picked up 12 facts while Grandma talked, and every fact in the story came from what she said.
+- **It's honest about where things run.** In our recording, Nano took 19.3 s for the first look, and the badge on screen says so. When Nano stalls past 25 s, the cloud answers in about 5 s. We show the real wait rather than pretend on-device is free.
+- **It feels like a conversation, not a form.** In the demo, the interviewer asked the granddaughter's question by name, picked up names, places and years as Grandma talked, and every fact in the story came from what she said.
 - **The fallbacks really work.** We tested each one on the live site, including Gemini Live stepping in when TTS ran out of free requests for the day.
 - **Family stories stay in the family.** A book only opens from its invite link, only the person who made it can change it, and there's no Gemini API key in the app.
 
